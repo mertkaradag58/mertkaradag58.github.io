@@ -655,6 +655,11 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       }
     }
     for (int vi : {kFront, kTop, kSide}) boxFromRanges(views[vi], vi);
+    // Detay resminde izometrik yalnız fikir verir: ana ölçeğin %60'ı ile çizilir
+    if (!assembly) {
+      const double k = 0.6;
+      for (Poly2& p : views[kIso].vis) for (double& v : p.xy) v *= k;
+    }
     Bounds(views[kIso]);
 
     // ---- Özellikler
@@ -1109,9 +1114,15 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   struct LinearSize {
     double a = 0, b = 0;  // boy = a + s*b
   };
-  int ncols = 0;
-  for (int i = 0; i < kViewCount; ++i) ncols = std::max(ncols, slotC[i] + 1);
-  const int nrows = 2;
+  int ncols = 0, nrows = 0;
+  auto countGrid = [&]() {
+    ncols = nrows = 0;
+    for (int i = 0; i < kViewCount; ++i) {
+      ncols = std::max(ncols, slotC[i] + 1);
+      nrows = std::max(nrows, slotR[i] + 1);
+    }
+  };
+  countGrid();
   auto colSize = [&](int col) -> LinearSize {
     LinearSize ls;
     double l = 0, r = 0, w = 0, tot = 0, totB = 0;
@@ -1214,42 +1225,65 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       }
       return kScales[kScaleCount - 1];
     };
-    if (req.paper >= 0 && req.paper < 5) {
-      double s;
-      tryPaper(req.paper, s, area);
-      paper = req.paper;
-      scale = stdScale(s);
-    } else {
-      // Hedef: en büyük görünüş kâğıtta ~150 mm'yi geçmesin; küçük kâğıt tercih edilir,
-      // hedef ölçek sığmazsa önce bir alt ölçek denenir, sonra büyük kâğıt.
-      const double limit = req.assembly ? 200.0 : 150.0;
-      int ti = kScaleCount - 1;
-      for (int i = 0; i < kScaleCount; ++i) {
-        if (kScales[i] * maxDim <= limit) { ti = i; break; }
-      }
-      double fits[5];
-      Area areas[5];
-      for (int p = 0; p < 5; ++p) tryPaper(p, fits[p], areas[p]);
-      bool chosen = false;
-      const int maxPaper = req.assembly ? 3 : 2;
-      // küçük kâğıt öncelikli; ölçek hedeften en çok bir kademe küçülebilir
-      for (int p = 0; p <= maxPaper && !chosen; ++p) {
-        for (int i = ti; i < kScaleCount && i <= ti + 1 && !chosen; ++i) {
-          if (fits[p] >= kScales[i] * 0.9999) {
-            paper = p;
-            scale = kScales[i];
-            area = areas[p];
-            chosen = true;
+    auto select = [&](int& paperOut, double& scaleOut, Area& areaOut) {
+      if (req.paper >= 0 && req.paper < 5) {
+        double s;
+        tryPaper(req.paper, s, areaOut);
+        paperOut = req.paper;
+        scaleOut = stdScale(s);
+      } else {
+        // Hedef: en büyük görünüş kâğıtta ~150 mm'yi geçmesin; küçük kâğıt tercih edilir,
+        // hedef ölçek sığmazsa önce bir alt ölçek denenir, sonra büyük kâğıt.
+        const double limit = req.assembly ? 200.0 : 150.0;
+        int ti = kScaleCount - 1;
+        for (int i = 0; i < kScaleCount; ++i) {
+          if (kScales[i] * maxDim <= limit) { ti = i; break; }
+        }
+        double fits[5];
+        Area areas[5];
+        for (int p = 0; p < 5; ++p) tryPaper(p, fits[p], areas[p]);
+        bool chosen = false;
+        const int maxPaper = req.assembly ? 3 : 2;
+        // küçük kâğıt öncelikli; ölçek hedeften en çok bir kademe küçülebilir
+        for (int p = 0; p <= maxPaper && !chosen; ++p) {
+          for (int i = ti; i < kScaleCount && i <= ti + 1 && !chosen; ++i) {
+            if (fits[p] >= kScales[i] * 0.9999) {
+              paperOut = p;
+              scaleOut = kScales[i];
+              areaOut = areas[p];
+              chosen = true;
+            }
           }
         }
-      }
-      if (!chosen) {
-        paper = 4;
-        for (int p = 0; p < 5; ++p) {
-          if (stdScale(fits[p]) * maxDim >= 40) { paper = p; break; }
+        if (!chosen) {
+          paperOut = 4;
+          for (int p = 0; p < 5; ++p) {
+            if (stdScale(fits[p]) * maxDim >= 40) { paperOut = p; break; }
+          }
+          scaleOut = stdScale(fits[paperOut]);
+          areaOut = areas[paperOut];
         }
-        scale = stdScale(fits[paper]);
-        area = areas[paper];
+      }
+    };
+    select(paper, scale, area);
+    // Uzun parçalarda kesiti ön görünüşün hizasında alta almak daha büyük ölçek verebilir
+    if (hasSec && hasTop && hasSide) {
+      const int oc = slotC[kSection], orr = slotR[kSection];
+      slotC[kSection] = 0;
+      slotR[kSection] = 2;
+      countGrid();
+      int p2 = paper;
+      double s2 = scale;
+      Area a2 = area;
+      select(p2, s2, a2);
+      if (s2 > scale * 1.0001 || (s2 > scale * 0.9999 && p2 < paper)) {
+        paper = p2;
+        scale = s2;
+        area = a2;
+      } else {
+        slotC[kSection] = oc;
+        slotR[kSection] = orr;
+        countGrid();
       }
     }
   }
@@ -1455,7 +1489,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   // ---- Görünüş yerleşimi
   {
     // Sütun genişlikleri / satır yükseklikleri
-    double colW[3] = {0, 0, 0}, rowH[2] = {0, 0};
+    double colW[3] = {0, 0, 0}, rowH[3] = {0, 0, 0};
     for (int c = 0; c < ncols; ++c) {
       const LinearSize l = colSize(c);
       colW[c] = l.a + scale * l.b;
@@ -1469,14 +1503,16 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     for (int r = 0; r < nrows; ++r) totH += rowH[r];
     const double gx = std::max(gapMin, ((area.r - area.l) - totW) / (ncols + 1));
     const double gy = std::max(gapMin, ((area.b - area.t) - totH) / (nrows + 1));
-    double colX[3], rowY[2];
+    double colX[3], rowY[3] = {0, 0, 0};
     double x = area.l + gx;
     for (int c = 0; c < ncols; ++c) { colX[c] = x; x += colW[c] + gx; }
     // birinci açı: ön satırı üstte; üçüncü açı: üst görünüş satırı üstte
-    const int phys[2] = {fa ? 0 : 1, fa ? 1 : 0};  // mantıksal satır -> fiziksel sıra
+    // fiziksel sıra (yukarıdan aşağı): birinci açı ön, üst, alt kesit; üçüncü açı üst, ön, alt kesit
+    const int order[3] = {fa ? 0 : 1, fa ? 1 : 0, 2};
     double y = area.t + gy;
-    for (int k = 0; k < 2; ++k) {
-      const int r = phys[0] == k ? 0 : 1;
+    for (int k = 0; k < 3; ++k) {
+      const int r = order[k];
+      if (r >= nrows) continue;
       rowY[r] = y;
       y += rowH[r] + gy;
     }
