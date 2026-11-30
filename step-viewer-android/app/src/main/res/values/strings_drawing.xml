@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dw_prev">Previous sheet</string>
+    <string name="dw_next">Next sheet</string>
+    <string name="dw_title_block">Title block</string>
+    <string name="dw_page">Sheet %1$d/%2$d</string>
+    <string name="dw_paper_value">Paper: %1$s</string>
+    <string name="dw_auto">Auto</string>
+    <string name="dw_orient_value">Front: %1$s</string>
+    <string name="dw_hidden_on">Hidden lines: on</string>
+    <string name="dw_hidden_off">Hidden lines: off</string>
+    <string name="dw_section_value">Section: %1$s</string>
+    <string name="dw_dims_on">Dimensions: on</string>
+    <string name="dw_dims_off">Dimensions: off</string>
+    <string name="dw_preparing">Preparing sheet %1$d of %2$d…</string>
+    <string name="dw_preparing_all">Preparing all sheets (%1$d/%2$d ready)…</string>
+    <string name="dw_choose_title">Bill of materials / cut list</string>
+    <string name="dw_choose_intro">This model has %1$d different parts (%2$d pieces in total). Tap a part to draw it, draw the assembly only, or draw everything.</string>
+    <string name="dw_choose_assembly">★ Assembly drawing (balloons + parts list)</string>
+    <string name="dw_choose_all">Draw all</string>
+    <string name="dw_cut_list_csv">Cut list (CSV)</string>
+    <string name="dw_f_company">Company</string>
+    <string name="dw_f_drawn">Drawn by</string>
+    <string name="dw_f_checked">Checked by</string>
+    <string name="dw_f_approved">Approved by</string>
+    <string name="dw_f_material">Material (for mass)</string>
+    <string name="dw_f_material_code">Material code on drawing (e.g. S235JR)</string>
+    <string name="dw_f_density">Density g/cm³ (for custom material)</string>
+    <string name="dw_f_tol">General tolerance (ISO 2768)</string>
+    <string name="dw_f_surface">General surface roughness</string>
+    <string name="dw_f_projection">Projection method</string>
+    <string name="dw_f_rev">Revision</string>
+    <string name="dw_f_prefix">Drawing number prefix (empty: file name)</string>
+    <string name="dw_bom_sheet">PARTS LIST</string>
+    <string name="dw_l_company">Company</string>
+    <string name="dw_l_title">Title</string>
+    <string name="dw_l_drawn">Drawn</string>
+    <string name="dw_l_date">Date</string>
+    <string name="dw_l_checked">Checked</string>
+    <string name="dw_l_approved">Approved</string>
+    <string name="dw_l_material">Material</string>
+    <string name="dw_l_tol">General tolerances</string>
+    <string name="dw_l_mass">Mass</string>
+    <string name="dw_l_surface">Surface</string>
+    <string name="dw_l_scale">Scale</string>
+    <string name="dw_l_paper">Size</string>
+    <string name="dw_l_proj">Projection</string>
+    <string name="dw_l_unit">Unit</string>
+    <string name="dw_l_dwgno">Drawing no.</string>
+    <string name="dw_l_rev">Rev.</string>
+    <string name="dw_l_sheet">Sheet</string>
+    <string name="dw_l_notes">NOTES</string>
+    <string name="dw_w_depth">depth</string>
+    <string name="dw_w_cbore">counterbore</string>
+    <string name="dw_w_csink">countersink</string>
+    <string name="dw_b_pos">Item</string>
+    <string name="dw_b_qty">Qty</string>
+    <string name="dw_b_name">Part name</string>
+    <string name="dw_b_mat">Material</string>
+    <string name="dw_b_size">Stock size</string>
+    <string name="dw_b_mass">Mass kg</string>
+    <string name="dw_c_l">Length</string>
+    <string name="dw_c_w">Width</string>
+    <string name="dw_c_t">Thickness</string>
+    <string name="dw_c_unit_mass">Unit mass kg</string>
+    <string name="dw_c_total_mass">Total mass kg</string>
+    <string name="dw_made_with">Made with Cepte CAD</string>
+    <string name="dw_various">Various (see parts list)</string>
+    <string name="dw_n_units">All dimensions in mm.</string>
+    <string name="dw_n_tol">Untoleranced dimensions: %1$s.</string>
+    <string name="dw_n_edges">Break sharp edges 0.5×45°, remove burrs.</string>
+    <string name="dw_n_qty">Quantity: %1$d pcs.</string>
+    <string name="dw_n_balloons">Item numbers refer to the parts list.</string>
+    <string name="dw_n_total">%1$d different parts, %2$d pieces in total.</string>
+    <string name="dw_n_bom_sheet">Parts list on the next sheet.</string>
+    <string-array name="dw_orientations">
+        <item>Auto</item>
+        <item>Model</item>
+        <item>+X</item>
+        <item>−X</item>
+        <item>+Y</item>
+        <item>−Y</item>
+        <item>+Z</item>
+        <item>−Z</item>
+    </string-array>
+    <string-array name="dw_section_modes">
+        <item>off</item>
+        <item>auto</item>
+        <item>on</item>
+    </string-array>
+    <string-array name="dw_tol_classes">
+        <item>f (fine)</item>
+        <item>m (medium)</item>
+        <item>c (coarse)</item>
+        <item>v (very coarse)</item>
+    </string-array>
+    <string-array name="dw_projections">
+        <item>ISO E – first angle (Europe, Türkiye)</item>
+        <item>ISO A – third angle (USA)</item>
+    </string-array>
+</resources>

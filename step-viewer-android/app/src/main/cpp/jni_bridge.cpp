@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "drawing_sheet.h"
 #include "drawing_views.h"
 #include "dxf_export.h"
 #include "hole_finder.h"
@@ -507,4 +508,163 @@ Java_com_mertkaradag_stepviewer_StepNative_unfoldSheet(JNIEnv* env, jobject /*th
   env->SetObjectArrayElement(result, 3, jout);
   env->SetObjectArrayElement(result, 4, jbl);
   return result;
+}
+
+namespace {
+
+std::string JBytes(JNIEnv* env, jbyteArray a) {
+  if (a == nullptr) return std::string();
+  const jsize n = env->GetArrayLength(a);
+  std::string s(static_cast<size_t>(n), '\0');
+  if (n > 0) env->GetByteArrayRegion(a, 0, n, reinterpret_cast<jbyte*>(&s[0]));
+  return s;
+}
+
+std::vector<std::string> Split(const std::string& s, char sep) {
+  std::vector<std::string> out;
+  size_t start = 0;
+  while (start <= s.size()) {
+    size_t e = s.find(sep, start);
+    if (e == std::string::npos) e = s.size();
+    out.push_back(s.substr(start, e - start));
+    start = e + 1;
+  }
+  return out;
+}
+
+}  // namespace
+
+// Profesyonel teknik resim sayfası (yalnızca CAD).
+// partIds null: tüm parçalar. local: parçalar kendi koordinatında (tek parça detay resmi).
+// items: parça başına balon numarası (montaj), null olabilir.
+// opts: [montaj, yalnızListe, zUp, yön, kâğıt, gizli, kesit, ölçü, birinciAçı]
+// texts: UTF-8 "anahtar\tdeğer\n"...; bom: UTF-8 satırlar '\n', hücreler '\t'.
+// Dönüş: [float[] çizim listesi, byte[] metinler ('\u0001' ayrılmış), double[] {kâğıtG, kâğıtY,
+// kâğıt, ölçek, kesit var, kullanılan yön}, byte[] ölçek yazısı] veya null.
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_com_mertkaradag_stepviewer_StepNative_drawingSheet(JNIEnv* env, jobject /*thiz*/, jintArray jpartIds,
+                                                        jboolean local, jintArray jitems, jintArray jopts,
+                                                        jbyteArray jtexts, jbyteArray jbom) {
+  stepviewer::DrawingSheetRequest req;
+  std::vector<jint> opts(9, 0);
+  if (jopts != nullptr) {
+    const jsize n = std::min<jsize>(env->GetArrayLength(jopts), 9);
+    env->GetIntArrayRegion(jopts, 0, n, opts.data());
+  }
+  req.assembly = opts[0] != 0;
+  req.bomOnly = opts[1] != 0;
+  req.zUp = opts[2] != 0;
+  req.orientation = opts[3];
+  req.paper = opts[4];
+  req.hidden = opts[5] != 0;
+  req.section = opts[6];
+  req.dims = opts[7] != 0;
+  req.firstAngle = opts[8] != 0;
+  for (const std::string& line : Split(JBytes(env, jtexts), '\n')) {
+    const size_t t = line.find('\t');
+    if (t == std::string::npos) continue;
+    req.text[line.substr(0, t)] = line.substr(t + 1);
+  }
+  const std::string bom = JBytes(env, jbom);
+  if (!bom.empty()) {
+    for (const std::string& line : Split(bom, '\n')) {
+      if (!line.empty()) req.bom.push_back(Split(line, '\t'));
+    }
+  }
+  std::vector<jint> ids, items;
+  if (jpartIds != nullptr) {
+    ids.resize(static_cast<size_t>(env->GetArrayLength(jpartIds)));
+    if (!ids.empty()) env->GetIntArrayRegion(jpartIds, 0, static_cast<jsize>(ids.size()), ids.data());
+  }
+  if (jitems != nullptr) {
+    items.resize(static_cast<size_t>(env->GetArrayLength(jitems)));
+    if (!items.empty()) env->GetIntArrayRegion(jitems, 0, static_cast<jsize>(items.size()), items.data());
+  }
+  if (!req.bomOnly) {
+    std::lock_guard<std::mutex> lock(gStore.mutex);
+    if (gStore.mesh || gStore.parts.empty()) return nullptr;
+    auto add = [&](size_t idx, size_t k) {
+      if (idx >= gStore.parts.size()) return;
+      stepviewer::DrawingSheetPart sp;
+      sp.shape = gStore.parts[idx];
+      if (local && !sp.shape.IsNull()) sp.shape = sp.shape.Located(TopLoc_Location());
+      sp.item = k < items.size() ? items[k] : 0;
+      req.parts.push_back(sp);
+    };
+    if (jpartIds == nullptr) {
+      for (size_t i = 0; i < gStore.parts.size(); ++i) add(i, i);
+    } else {
+      for (size_t k = 0; k < ids.size(); ++k) {
+        if (ids[k] >= 0) add(static_cast<size_t>(ids[k]), k);
+      }
+    }
+    if (req.parts.empty()) return nullptr;
+  }
+  stepviewer::DrawingSheetResult res;
+  try {
+    if (!stepviewer::MakeSheet(req, res)) return nullptr;
+  } catch (const Standard_Failure&) {
+    return nullptr;
+  } catch (const std::exception&) {
+    return nullptr;
+  }
+  std::string joined;
+  for (size_t i = 0; i < res.strings.size(); ++i) {
+    if (i) joined.push_back('\x01');
+    joined += res.strings[i];
+  }
+  jclass objClass = env->FindClass("java/lang/Object");
+  if (objClass == nullptr) return nullptr;
+  jobjectArray result = env->NewObjectArray(4, objClass, nullptr);
+  if (result == nullptr) return nullptr;
+  jfloatArray jops = ToJava(env, res.ops.data(), res.ops.size());
+  jbyteArray jstr = env->NewByteArray(static_cast<jsize>(joined.size()));
+  jbyteArray jscale = env->NewByteArray(static_cast<jsize>(res.scaleText.size()));
+  jdoubleArray jinfo = ToJava(env, std::vector<double>{res.paperW, res.paperH, static_cast<double>(res.paper), res.scale,
+                                                       res.sectionShown ? 1.0 : 0.0,
+                                                       static_cast<double>(res.orientationUsed)});
+  if (!jops || !jstr || !jscale || !jinfo) return nullptr;
+  if (!joined.empty())
+    env->SetByteArrayRegion(jstr, 0, static_cast<jsize>(joined.size()), reinterpret_cast<const jbyte*>(joined.data()));
+  if (!res.scaleText.empty())
+    env->SetByteArrayRegion(jscale, 0, static_cast<jsize>(res.scaleText.size()),
+                            reinterpret_cast<const jbyte*>(res.scaleText.data()));
+  env->SetObjectArrayElement(result, 0, jops);
+  env->SetObjectArrayElement(result, 1, jstr);
+  env->SetObjectArrayElement(result, 2, jinfo);
+  env->SetObjectArrayElement(result, 3, jscale);
+  return result;
+}
+
+// Ürün ağacı / kesim listesi için parça başına 7 değer: [aynı geometri grubu, boyut1, boyut2, boyut3
+// (büyükten küçüğe, parçanın kendi koordinatında), hacim mm³ (katı yoksa -1), yuvarlak çubuk çapı,
+// boyu (değilse 0)]. Aynı geometriyi paylaşan örnekler (montajda aynı cıvata) aynı grubu alır.
+extern "C" JNIEXPORT jdoubleArray JNICALL
+Java_com_mertkaradag_stepviewer_StepNative_partStocks(JNIEnv* env, jobject /*thiz*/) {
+  std::vector<TopoDS_Shape> parts;
+  {
+    std::lock_guard<std::mutex> lock(gStore.mutex);
+    if (gStore.mesh || gStore.parts.empty()) return nullptr;
+    parts = gStore.parts;
+  }
+  std::vector<double> out;
+  std::vector<std::pair<const void*, size_t>> groups;  // TShape -> grup
+  std::vector<stepviewer::PartStock> stocks;
+  for (const auto& p : parts) {
+    const void* key = p.IsNull() ? nullptr : static_cast<const void*>(p.TShape().get());
+    size_t g = groups.size();
+    for (const auto& kv : groups) {
+      if (kv.first == key && key != nullptr) { g = kv.second; break; }
+    }
+    if (g == groups.size()) {
+      groups.push_back({key, g});
+      stepviewer::PartStock ps;
+      if (!p.IsNull()) stepviewer::AnalyzePartStock(p.Located(TopLoc_Location()), ps);
+      stocks.push_back(ps);
+    }
+    const stepviewer::PartStock& ps = stocks[g];
+    out.insert(out.end(), {static_cast<double>(g), ps.size[0], ps.size[1], ps.size[2], ps.volume, ps.roundDiameter,
+                           ps.roundLength});
+  }
+  return ToJava(env, out);
 }

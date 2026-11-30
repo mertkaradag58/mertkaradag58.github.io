@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dw_prev">Önceki sayfa</string>
+    <string name="dw_next">Sonraki sayfa</string>
+    <string name="dw_title_block">Antet</string>
+    <string name="dw_page">Sayfa %1$d/%2$d</string>
+    <string name="dw_paper_value">Kâğıt: %1$s</string>
+    <string name="dw_auto">Otomatik</string>
+    <string name="dw_orient_value">Ön: %1$s</string>
+    <string name="dw_hidden_on">Gizli çizgi: açık</string>
+    <string name="dw_hidden_off">Gizli çizgi: kapalı</string>
+    <string name="dw_section_value">Kesit: %1$s</string>
+    <string name="dw_dims_on">Ölçüler: açık</string>
+    <string name="dw_dims_off">Ölçüler: kapalı</string>
+    <string name="dw_preparing">Sayfa %1$d/%2$d hazırlanıyor…</string>
+    <string name="dw_preparing_all">Tüm sayfalar hazırlanıyor (%1$d/%2$d hazır)…</string>
+    <string name="dw_choose_title">Ürün ağacı / kesim listesi</string>
+    <string name="dw_choose_intro">Bu model %1$d farklı parçadan oluşuyor (toplam %2$d adet). Teknik resmini istediğiniz parçaya dokunun, yalnız montaj resmini ya da hepsini çizdirin.</string>
+    <string name="dw_choose_assembly">★ Montaj resmi (balonlar + parça listesi)</string>
+    <string name="dw_choose_all">Hepsini çiz</string>
+    <string name="dw_cut_list_csv">Kesim listesi (CSV)</string>
+    <string name="dw_f_company">Firma</string>
+    <string name="dw_f_drawn">Çizen</string>
+    <string name="dw_f_checked">Kontrol eden</string>
+    <string name="dw_f_approved">Onaylayan</string>
+    <string name="dw_f_material">Malzeme (kütle için)</string>
+    <string name="dw_f_material_code">Antette malzeme kodu (ör. S235JR)</string>
+    <string name="dw_f_density">Yoğunluk g/cm³ (özel malzeme için)</string>
+    <string name="dw_f_tol">Genel tolerans (ISO 2768)</string>
+    <string name="dw_f_surface">Genel yüzey pürüzlülüğü</string>
+    <string name="dw_f_projection">İzdüşüm yöntemi</string>
+    <string name="dw_f_rev">Revizyon</string>
+    <string name="dw_f_prefix">Resim no öneki (boşsa dosya adı)</string>
+    <string name="dw_bom_sheet">PARÇA LİSTESİ</string>
+    <string name="dw_l_company">Firma</string>
+    <string name="dw_l_title">Parça adı</string>
+    <string name="dw_l_drawn">Çizen</string>
+    <string name="dw_l_date">Tarih</string>
+    <string name="dw_l_checked">Kontrol</string>
+    <string name="dw_l_approved">Onay</string>
+    <string name="dw_l_material">Malzeme</string>
+    <string name="dw_l_tol">Genel toleranslar</string>
+    <string name="dw_l_mass">Kütle</string>
+    <string name="dw_l_surface">Yüzey</string>
+    <string name="dw_l_scale">Ölçek</string>
+    <string name="dw_l_paper">Kâğıt</string>
+    <string name="dw_l_proj">İzdüşüm</string>
+    <string name="dw_l_unit">Birim</string>
+    <string name="dw_l_dwgno">Resim no</string>
+    <string name="dw_l_rev">Rev.</string>
+    <string name="dw_l_sheet">Sayfa</string>
+    <string name="dw_l_notes">NOTLAR</string>
+    <string name="dw_w_depth">derinlik</string>
+    <string name="dw_w_cbore">havşa</string>
+    <string name="dw_w_csink">konik havşa</string>
+    <string name="dw_b_pos">Poz</string>
+    <string name="dw_b_qty">Adet</string>
+    <string name="dw_b_name">Parça adı</string>
+    <string name="dw_b_mat">Malzeme</string>
+    <string name="dw_b_size">Ham ölçü</string>
+    <string name="dw_b_mass">Kütle kg</string>
+    <string name="dw_c_l">Boy</string>
+    <string name="dw_c_w">En</string>
+    <string name="dw_c_t">Kalınlık</string>
+    <string name="dw_c_unit_mass">Birim kütle kg</string>
+    <string name="dw_c_total_mass">Toplam kütle kg</string>
+    <string name="dw_made_with">Cepte CAD ile hazırlandı</string>
+    <string name="dw_various">Muhtelif (parça listesine bkz.)</string>
+    <string name="dw_n_units">Ölçüler mm\'dir.</string>
+    <string name="dw_n_tol">Toleranssız ölçüler: %1$s.</string>
+    <string name="dw_n_edges">Keskin kenarları 0,5×45° kırınız, çapakları alınız.</string>
+    <string name="dw_n_qty">Adet: %1$d.</string>
+    <string name="dw_n_balloons">Poz numaraları parça listesine göredir.</string>
+    <string name="dw_n_total">%1$d farklı parça, toplam %2$d adet.</string>
+    <string name="dw_n_bom_sheet">Parça listesi sonraki sayfadadır.</string>
+    <string-array name="dw_orientations">
+        <item>Otomatik</item>
+        <item>Model yönü</item>
+        <item>+X</item>
+        <item>−X</item>
+        <item>+Y</item>
+        <item>−Y</item>
+        <item>+Z</item>
+        <item>−Z</item>
+    </string-array>
+    <string-array name="dw_section_modes">
+        <item>kapalı</item>
+        <item>otomatik</item>
+        <item>açık</item>
+    </string-array>
+    <string-array name="dw_tol_classes">
+        <item>f (hassas)</item>
+        <item>m (orta)</item>
+        <item>c (kaba)</item>
+        <item>v (çok kaba)</item>
+    </string-array>
+    <string-array name="dw_projections">
+        <item>ISO E – birinci açı (Avrupa, Türkiye)</item>
+        <item>ISO A – üçüncü açı (ABD)</item>
+    </string-array>
+</resources>
