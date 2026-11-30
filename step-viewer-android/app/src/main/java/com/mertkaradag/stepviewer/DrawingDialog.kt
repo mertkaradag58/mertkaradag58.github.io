@@ -8,6 +8,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.RectF
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -66,6 +67,7 @@ class SheetView(context: Context) : View(context) {
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
             m.postScale(d.scaleFactor, d.scaleFactor, d.focusX, d.focusY)
+            clamp()
             invalidate()
             return true
         }
@@ -73,6 +75,7 @@ class SheetView(context: Context) : View(context) {
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
             m.postTranslate(-dx, -dy)
+            clamp()
             invalidate()
             return true
         }
@@ -90,10 +93,10 @@ class SheetView(context: Context) : View(context) {
     }
 
     fun setSheet(s: DrawingSheet?, keepView: Boolean = false) {
-        val same = keepView && sheet != null && s != null && sheet!!.paperW == s.paperW
+        val same = keepView && sheet != null && s != null && sheet!!.paperW == s.paperW && sheet!!.paperH == s.paperH
         sheet = s
         cache = s?.let { DrawingSheet.Cache(it) }
-        if (!same) fit() else invalidate()
+        if (!same) fit() else { clamp(); invalidate() }
     }
 
     fun fit() {
@@ -105,6 +108,40 @@ class SheetView(context: Context) : View(context) {
         m.postScale(k, k)
         m.postTranslate((width - k * s.paperW) / 2f, (height - k * s.paperH) / 2f)
         invalidate()
+    }
+
+    private val tmpRect = RectF()
+    private val tmpVals = FloatArray(9)
+
+    /** Kâğıt ekrandan kaçmasın: ekrandan küçükse ortala, büyükse kenarları boşluk bırakmasın. */
+    private fun clamp() {
+        val s = sheet ?: return
+        if (width == 0 || height == 0) return
+        val pad = 12f * resources.displayMetrics.density
+        val fitK = minOf((width - 2 * pad) / s.paperW, (height - 2 * pad) / s.paperH)
+        m.getValues(tmpVals)
+        val k = tmpVals[Matrix.MSCALE_X]
+        if (k < fitK * 0.999f) {
+            fit()
+            return
+        }
+        if (k > fitK * 40f) m.postScale(fitK * 40f / k, fitK * 40f / k, width / 2f, height / 2f)
+        tmpRect.set(0f, 0f, s.paperW, s.paperH)
+        m.mapRect(tmpRect)
+        var dx = 0f
+        var dy = 0f
+        if (tmpRect.width() <= width - 2 * pad) dx = (width - tmpRect.width()) / 2f - tmpRect.left
+        else if (tmpRect.left > pad) dx = pad - tmpRect.left
+        else if (tmpRect.right < width - pad) dx = width - pad - tmpRect.right
+        if (tmpRect.height() <= height - 2 * pad) dy = (height - tmpRect.height()) / 2f - tmpRect.top
+        else if (tmpRect.top > pad) dy = pad - tmpRect.top
+        else if (tmpRect.bottom < height - pad) dy = height - pad - tmpRect.bottom
+        if (dx != 0f || dy != 0f) m.postTranslate(dx, dy)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (changed) fit()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

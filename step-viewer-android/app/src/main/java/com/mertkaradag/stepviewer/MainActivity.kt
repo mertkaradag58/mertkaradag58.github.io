@@ -2513,7 +2513,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun partSpec(r: DrawingBom.Row) = DrawingSpec(DrawingSpec.KIND_PART, r.name, r, hidden = true)
+    private fun partSpec(r: DrawingBom.Row) = DrawingSpec(DrawingSpec.KIND_PART, r.name, r, hidden = false)
 
     private fun assemblySpecs(mesh: StepMesh, bom: DrawingBom): List<DrawingSpec> {
         val name = mesh.tree.firstOrNull { it.isAssembly && it.name.isNotBlank() }?.name ?: baseFileName()
@@ -2573,6 +2573,7 @@ class MainActivity : AppCompatActivity() {
             "L_proj" to R.string.dw_l_proj, "L_unit" to R.string.dw_l_unit, "L_dwgno" to R.string.dw_l_dwgno,
             "L_rev" to R.string.dw_l_rev, "L_sheet" to R.string.dw_l_sheet, "L_notes" to R.string.dw_l_notes,
             "W_depth" to R.string.dw_w_depth, "W_cbore" to R.string.dw_w_cbore, "W_csink" to R.string.dw_w_csink,
+            "W_pcd" to R.string.dw_w_pcd, "W_rnote" to R.string.dw_w_rnote,
             "B_pos" to R.string.dw_b_pos, "B_qty" to R.string.dw_b_qty, "B_name" to R.string.dw_b_name,
             "B_mat" to R.string.dw_b_mat, "B_size" to R.string.dw_b_size, "B_mass" to R.string.dw_b_mass,
             "L_bomtitle" to R.string.dw_bom_sheet,

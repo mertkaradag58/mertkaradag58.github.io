@@ -51,6 +51,8 @@
     <string name="dw_l_sheet">Sheet</string>
     <string name="dw_l_notes">NOTES</string>
     <string name="dw_w_depth">depth</string>
+    <string name="dw_w_pcd">pitch circle</string>
+    <string name="dw_w_rnote">Unspecified radii</string>
     <string name="dw_w_cbore">counterbore</string>
     <string name="dw_w_csink">countersink</string>
     <string name="dw_b_pos">Item</string>

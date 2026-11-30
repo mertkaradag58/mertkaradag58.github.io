@@ -60,6 +60,34 @@ static TopoDS_Shape Shaft() {
   return s;
 }
 
+
+static TopoDS_Shape Housing() {
+  auto cylY = [](double x, double y, double z, double r, double h) {
+    return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, z), gp::DY()), r, h).Shape();
+  };
+  auto cylX = [](double x, double y, double z, double r, double h) {
+    return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, z), gp::DX()), r, h).Shape();
+  };
+  auto cylZ = [](double x, double y, double z, double r, double h) {
+    return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, z), gp::DZ()), r, h).Shape();
+  };
+  TopoDS_Shape s = cylY(350, 0, 280, 200, 410);
+  s = BRepAlgoAPI_Fuse(s, BRepPrimAPI_MakeBox(gp_Pnt(120, 0, 0), 460, 410, 120).Shape()).Shape();
+  s = BRepAlgoAPI_Fuse(s, cylX(0, 205, 280, 60, 200)).Shape();
+  s = BRepAlgoAPI_Fuse(s, cylX(500, 205, 280, 60, 200)).Shape();
+  s = BRepAlgoAPI_Fuse(s, BRepPrimAPI_MakeBox(gp_Pnt(250, 100, 440), 200, 210, 60).Shape()).Shape();
+  s = BRepAlgoAPI_Cut(s, cylY(350, -1, 280, 150, 412)).Shape();
+  s = BRepAlgoAPI_Cut(s, cylX(-1, 205, 280, 25.5, 702)).Shape();
+  const double fx[] = {160, 540, 160, 540}, fy[] = {40, 40, 370, 370};
+  for (int i = 0; i < 4; ++i) s = BRepAlgoAPI_Cut(s, cylZ(fx[i], fy[i], -1, 7, 41)).Shape();
+  for (double y : {150.0, 260.0}) s = BRepAlgoAPI_Cut(s, cylZ(350, y, 467.25, 5.1, 40)).Shape();
+  for (int i = 0; i < 4; ++i) {
+    const double a = M_PI / 4 + i * M_PI / 2;
+    s = BRepAlgoAPI_Cut(s, cylY(350 + 175 * std::cos(a), -1, 280 + 175 * std::sin(a), 5.1, 21)).Shape();
+  }
+  return s;
+}
+
 static bool WriteStep(const std::string& path, const std::vector<std::pair<std::string, TopoDS_Shape>>& parts,
                       const std::vector<std::pair<int, gp_Trsf>>& placements, const std::string& assyName) {
   Handle(XCAFApp_Application) app = XCAFApp_Application::GetApplication();
@@ -164,6 +192,7 @@ int main(int argc, char** argv) {
     TopoDS_Shape block = BRepPrimAPI_MakeBox(40, 30, 20).Shape();
     WriteStep(dir + "/plate.step", {{"Taban plakası", plate}}, {}, "");
     WriteStep(dir + "/shaft.step", {{"Kademeli mil", shaft}}, {}, "");
+    WriteStep(dir + "/housing.step", {{"FS-P0005", Housing()}}, {}, "");
     gp_Trsf t1, t2, t3, t4;
     t2.SetTranslation(gp_Vec(-5, 20, 15));
     gp_Trsf r;

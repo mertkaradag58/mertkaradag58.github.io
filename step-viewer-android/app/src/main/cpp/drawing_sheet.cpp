@@ -34,6 +34,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
+#include <map>
 #include <unordered_map>
 
 namespace stepviewer {
@@ -424,6 +425,8 @@ void CollectFeatures(const std::vector<TopoDS_Shape>& shapes, const gp_XYZ ax[3]
             if (d.Modulus() > 1e-3) continue;
             const double s0 = (c.loc + c.dir * (c.t0 - c.loc.Dot(c.dir))).Dot(o.dir);
             const double s1 = (c.loc + c.dir * (c.t1 - c.loc.Dot(c.dir))).Dot(o.dir);
+            // eksen boyunca ayrık parçalar (iki yandaki göbekler) ayrı kalır
+            if (std::min(s0, s1) > o.t1 + 1e-3 || std::max(s0, s1) < o.t0 - 1e-3) continue;
             o.t0 = std::min(o.t0, std::min(s0, s1));
             o.t1 = std::max(o.t1, std::max(s0, s1));
             o.span = std::min(o.span + c.span, 2 * kPi);
@@ -457,8 +460,15 @@ struct InDim {  // parça içinden geçen çap ölçüsü (mil)
 
 struct Callout {
   int view;
-  double ax, ay;   // görünüş koordinatında ok ucu
+  double ax, ay;   // görünüş koordinatında ok ucu (r > 0 ise çember merkezi)
   std::vector<std::string> lines;
+  double r = 0;    // > 0: ok, merkezi (ax, ay) olan çembere yazı tarafından değer
+  int side = 0;    // 0 sağ sütun, 1 sol sütun (yerleşimde belirlenir)
+};
+
+struct PcdCircle {  // bölüm dairesi (eksen çizgisi)
+  int view;
+  double cx, cy, r;
 };
 
 struct CMark {
@@ -635,6 +645,8 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   std::vector<InDim> indims;
   std::vector<Callout> callouts;
   std::vector<CMark> marks;
+  std::vector<PcdCircle> pcds;
+  std::string extraNote;  // ör. "Belirtilmeyen radyüsler R10"
   std::vector<AxisLn> axlines;
   std::vector<Balloon> balloons;
   std::vector<Seg> hatchSegs;   // kesit yüzeyi sınırları (görünüş koordinatı), yüz başına ayrı listeler
@@ -655,11 +667,6 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       }
     }
     for (int vi : {kFront, kTop, kSide}) boxFromRanges(views[vi], vi);
-    // Detay resminde izometrik yalnız fikir verir: ana ölçeğin %60'ı ile çizilir
-    if (!assembly) {
-      const double k = 0.6;
-      for (Poly2& p : views[kIso].vis) for (double& v : p.xy) v *= k;
-    }
     Bounds(views[kIso]);
 
     // ---- Özellikler
@@ -821,7 +828,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         if (std::fabs(v - mins[a]) < tol && !std::isnan(ext)) return false;
         if (isDone(a, v)) return false;
         const int side = sideFor(vi, m.va);
-        if (perSide[vi][side] >= 7) return false;
+        if (perSide[vi][side] >= 5) return false;
         // taban: görünüşün sol / alt kenarı
         const double base = m.sign > 0 ? mins[a] : maxs[a];
         const double len = std::fabs(v - base);
@@ -902,16 +909,68 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         } else if (g.h.csinkDiameter > 0) {
           lines.push_back(wCsink + " Ø" + Num(g.h.csinkDiameter, dec) + " × " + Num(g.h.csinkAngle, dec) + "°");
         }
-        // Ok: en sağ üstteki deliğin çemberine
-        gp_Pnt2d best = views[vi].P(g.centers[0]);
-        for (const gp_XYZ& c : g.centers) {
-          const gp_Pnt2d p = views[vi].P(c);
-          if (p.X() + p.Y() > best.X() + best.Y()) best = p;
+        // Bölüm dairesi: >= 3 delik ortak merkezden eşit uzaklıkta
+        bool onPcd = false;
+        if (g.centers.size() >= 3) {
+          double mx = 0, my = 0;
+          for (const gp_XYZ& c : g.centers) {
+            const gp_Pnt2d p = views[vi].P(c);
+            mx += p.X();
+            my += p.Y();
+          }
+          mx /= static_cast<double>(g.centers.size());
+          my /= static_cast<double>(g.centers.size());
+          double dmin = 1e300, dmax = 0;
+          for (const gp_XYZ& c : g.centers) {
+            const gp_Pnt2d p = views[vi].P(c);
+            const double d = std::hypot(p.X() - mx, p.Y() - my);
+            dmin = std::min(dmin, d);
+            dmax = std::max(dmax, d);
+          }
+          // Dört delik kare köşesinde de eşit uzaklıktadır: yalnız merkezde bir eksen (göbek,
+          // delik) varsa daire say; 3 ya da 5+ delik her durumda daire
+          bool coaxial = g.centers.size() == 3 || g.centers.size() > 4;
+          for (const Cyl& c : feat.cyls) {
+            if (coaxial) break;
+            if (std::fabs(c.dir.Dot(views[vi].dir)) < 0.999 || c.r < 0.2 * dmax) continue;
+            const gp_Pnt2d q = views[vi].P(c.loc);
+            if (std::hypot(q.X() - mx, q.Y() - my) < 0.01 * dmax) coaxial = true;
+          }
+          if (dmax > 1e-6 && dmax - dmin < 0.005 * dmax && coaxial) {
+            onPcd = true;
+            pcds.push_back({vi, mx, my, dmax});
+            lines.push_back(T(req, "W_pcd", "bölüm dairesi") + " Ø" + Num(2 * dmax, dec));
+          }
         }
+        // Ok: çember üzerindeki noktayı yerleşimde seçeriz; burada sağ sütuna en yakın delik
         const double rr = g.h.diameter * 0.5;
-        callouts.push_back({vi, best.X() + rr * 0.7071, best.Y() + rr * 0.7071, lines});
-        // Konum ölçüleri
+        {
+          gp_Pnt2d best = views[vi].P(g.centers[0]);
+          for (const gp_XYZ& c : g.centers) {
+            const gp_Pnt2d p = views[vi].P(c);
+            if (p.X() > best.X() + 1e-6 || (std::fabs(p.X() - best.X()) < 1e-6 && p.Y() > best.Y())) best = p;
+          }
+          Callout co{vi, best.X(), best.Y(), lines};
+          co.r = rr;
+          // grubun çoğu solda ise sol sütun ve en soldaki delik
+          double mean = 0;
+          for (const gp_XYZ& c : g.centers) mean += views[vi].P(c).X();
+          mean /= static_cast<double>(g.centers.size());
+          if (mean < 0.5 * (views[vi].x0 + views[vi].x1) - 1e-6) {
+            gp_Pnt2d lb = views[vi].P(g.centers[0]);
+            for (const gp_XYZ& c : g.centers) {
+              const gp_Pnt2d p = views[vi].P(c);
+              if (p.X() < lb.X() - 1e-6 || (std::fabs(p.X() - lb.X()) < 1e-6 && p.Y() > lb.Y())) lb = p;
+            }
+            co.ax = lb.X();
+            co.ay = lb.Y();
+            co.side = 1;
+          }
+          callouts.push_back(co);
+        }
+        // Konum ölçüleri (bölüm dairesindekiler hariç)
         for (const gp_XYZ& c : g.centers) {
+          if (onPcd) break;
           for (int a = 0; a < 3; ++a) {
             if (a == g.axis) continue;
             const AxisMap m = amap[vi][a];
@@ -947,7 +1006,9 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
           if (c.axis == 2) {
             if (!views[kFront].used) continue;
             const gp_Pnt2d p = views[kFront].P(c.loc);
-            callouts.push_back({kFront, p.X() + c.r * 0.7071, p.Y() + c.r * 0.7071, {txt}});
+            Callout co{kFront, p.X(), p.Y(), {txt}};
+            co.r = c.r;
+            callouts.push_back(co);
           } else {
             const gp_XYZ m = c.loc + c.dir * (0.5 * (c.t0 + c.t1) - c.loc.Dot(c.dir));
             const gp_Pnt2d p = views[kFront].P(m);
@@ -975,15 +1036,31 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
           if (radiusCount[key]++ == 0) radiusAnchor[key] = p;
         }
       }
+      // En sık küçük yarıçap (döküm / kaynak köşeleri) not olarak yazılır
+      std::map<long, int> rTotal;
+      for (const auto& rc : radiusCount) rTotal[rc.first.second] += rc.second;
+      long noteR = -1;
+      int noteN = 0;
+      const double maxExt = std::max({maxs[0] - mins[0], maxs[1] - mins[1], maxs[2] - mins[2]});
+      for (const auto& rt : rTotal) {
+        if (rt.second >= 3 && rt.second > noteN && rt.first / 100.0 < 0.06 * maxExt) {
+          noteN = rt.second;
+          noteR = rt.first;
+        }
+      }
+      if (noteR >= 0) extraNote = T(req, "W_rnote", "Belirtilmeyen radyüsler") + " R" + Num(noteR / 100.0, dec);
       int perViewR[kViewCount] = {};
       for (auto it = radiusCount.rbegin(); it != radiusCount.rend(); ++it) {
         const int vi = it->first.first;
-        if (perViewR[vi]++ >= 4) continue;
+        if (it->first.second == noteR) continue;
+        if (perViewR[vi]++ >= 2) continue;
         std::string txt;
         if (it->second > 1) txt = std::to_string(it->second) + "× ";
         txt += "R" + Num(it->first.second / 100.0, dec);
         const gp_Pnt2d p = radiusAnchor[it->first];
-        callouts.push_back({vi, p.X(), p.Y(), {txt}});
+        Callout co{vi, p.X(), p.Y(), {txt}};
+        if (p.X() < 0.5 * (views[vi].x0 + views[vi].x1)) co.side = 1;
+        callouts.push_back(co);
       }
       // Göbek / mil merkez konumları
       for (const Cyl& c : feat.cyls) {
@@ -1016,7 +1093,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         const int vi = a == 2 ? kSide : kFront;
         int n = 0;
         for (const Level& l : uniq) {
-          if (n >= 5) break;
+          if (n >= 3) break;
           if (addLevel(vi, a, l.v, NAN)) ++n;
         }
       }
@@ -1056,13 +1133,11 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   Margins mg[kViewCount];
   int sideCount[kViewCount][4] = {};
   for (const LinDim& d : lins) ++sideCount[d.view][d.side];
-  double calloutW[kViewCount] = {};
-  double calloutH[kViewCount] = {};
+  double calloutW[kViewCount][2] = {};
   for (const Callout& c : callouts) {
     double w = 0;
     for (const auto& l : c.lines) w = std::max(w, TextW(l, kDimText));
-    calloutW[c.view] = std::max(calloutW[c.view], w + 12);
-    calloutH[c.view] += 6.0 * static_cast<double>(c.lines.size()) + 2;
+    calloutW[c.view][c.side] = std::max(calloutW[c.view][c.side], w + 11);
   }
   int balloonSide[2] = {0, 0};
   for (int vi = 0; vi < kViewCount; ++vi) {
@@ -1070,8 +1145,8 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     auto stack = [](int n) { return n > 0 ? kDimFirst + (n - 1) * kDimStep + 5 : 6.0; };
     m.t = stack(sideCount[vi][kSideTop]);
     m.b = stack(sideCount[vi][kSideBottom]);
-    m.l = stack(sideCount[vi][kSideLeft]);
-    m.r = stack(sideCount[vi][kSideRight]) + calloutW[vi];
+    m.l = stack(sideCount[vi][kSideLeft]) + calloutW[vi][1];
+    m.r = stack(sideCount[vi][kSideRight]) + calloutW[vi][0];
     if (vi == kSection) m.t += 9;  // "A-A" yazısı
   }
   if (!balloons.empty()) {
@@ -1082,7 +1157,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   }
   // Kesit düzlemi izi üst görünüşte taşar
   if (res.sectionShown) {
-    for (int vi : {kTop, kSide}) {
+    for (int vi : {views[kTop].used ? static_cast<int>(kTop) : static_cast<int>(kSide)}) {
       mg[vi].l = std::max(mg[vi].l, 16.0);
       mg[vi].r = std::max(mg[vi].r, 16.0);
       mg[vi].t = std::max(mg[vi].t, 16.0);
@@ -1106,6 +1181,17 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     if (!hasTop) { slotC[kSection] = 0; slotR[kSection] = 1; }
     else if (!hasSide) { slotC[kSection] = 1; slotR[kSection] = 0; }
     else { slotC[kSection] = 2; slotR[kSection] = 0; }
+  }
+  // Detay resminde izometrik ızgaraya girmez: ön sütununun sağında, ön satırının altında kalan
+  // boş alana sığdığı en büyük ölçekle (en çok ana ölçek) yerleşir. Boş alan yoksa ızgarada
+  // ana ölçeğin %60'ı ile çizilir.
+  const bool isoFree = !req.assembly && hasIso && (hasSide || (hasSec && slotC[kSection] >= 1)) &&
+                       (hasTop || (hasSec && slotR[kSection] >= 1));
+  if (isoFree) {
+    slotC[kIso] = slotR[kIso] = -1;
+  } else if (!req.assembly && hasIso) {
+    for (Poly2& p : views[kIso].vis) for (double& v : p.xy) v *= 0.6;
+    Bounds(views[kIso]);
   }
   if (!balloons.empty()) {
     mg[kIso].t = std::max(mg[kIso].t, 0.5 * (std::max(balloonSide[0], balloonSide[1]) * 12.0));
@@ -1152,7 +1238,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     ls.b = h;
     return ls;
   };
-  const double gapMin = 6;
+  const double gapMin = 4;
 
   // Antet, liste ve not alanları
   const int nBom = static_cast<int>(req.bom.size());
@@ -1177,6 +1263,19 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
 
   struct Area {
     double l, t, r, b;
+  };
+  // Verilen ölçekte görünüşlerin kapladığı oran (en dolu doğrultu)
+  auto fillAt = [&](const Area& a, double s) {
+    double w = 0, h = 0;
+    for (int c = 0; c < ncols; ++c) {
+      const LinearSize l = colSize(c);
+      w += l.a + gapMin + s * l.b;
+    }
+    for (int r = 0; r < nrows; ++r) {
+      const LinearSize l = rowSize(r);
+      h += l.a + gapMin + s * l.b;
+    }
+    return std::max(w / std::max(a.r - a.l, 1e-9), h / std::max(a.b - a.t, 1e-9));
   };
   auto frameOf = [&](int p) {
     return Area{20.0, 10.0, kPapers[p][0] - 10.0, kPapers[p][1] - 10.0};
@@ -1232,8 +1331,9 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         paperOut = req.paper;
         scaleOut = stdScale(s);
       } else {
-        // Hedef: en büyük görünüş kâğıtta ~150 mm'yi geçmesin; küçük kâğıt tercih edilir,
-        // hedef ölçek sığmazsa önce bir alt ölçek denenir, sonra büyük kâğıt.
+        // Hedef ölçek: en büyük boy kâğıtta ~150 mm'yi geçmesin. Her kâğıtta sığan en büyük
+        // standart ölçek alınır; görünüşlerin kâğıdı en az %60 doldurduğu en küçük kâğıt seçilir
+        // (boş A2'de minik görünüşler yerine A1'de okunur bir resim).
         const double limit = req.assembly ? 200.0 : 150.0;
         int ti = kScaleCount - 1;
         for (int i = 0; i < kScaleCount; ++i) {
@@ -1242,27 +1342,21 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         double fits[5];
         Area areas[5];
         for (int p = 0; p < 5; ++p) tryPaper(p, fits[p], areas[p]);
-        bool chosen = false;
-        const int maxPaper = req.assembly ? 3 : 2;
-        // küçük kâğıt öncelikli; ölçek hedeften en çok bir kademe küçülebilir
-        for (int p = 0; p <= maxPaper && !chosen; ++p) {
-          for (int i = ti; i < kScaleCount && i <= ti + 1 && !chosen; ++i) {
-            if (fits[p] >= kScales[i] * 0.9999) {
-              paperOut = p;
-              scaleOut = kScales[i];
-              areaOut = areas[p];
-              chosen = true;
-            }
-          }
+        const int maxPaper = req.assembly ? 4 : 3;
+        // Hedef ölçek sığan en küçük kâğıt; bir alt ölçek ancak kâğıdı yeterince dolduruyorsa
+        int bestP = -1;
+        double bestS = -1;
+        for (int p = 0; p <= maxPaper; ++p) {
+          if (fits[p] <= 0) continue;
+          const double sp = std::min(stdScale(fits[p]), kScales[ti]);
+          if (sp >= kScales[ti] * 0.9999) { bestP = p; break; }
+          if (ti + 1 < kScaleCount && sp >= kScales[ti + 1] * 0.9999 && sp >= 0.7 * fits[p]) { bestP = p; break; }
+          if (sp > bestS * 1.0001) { bestS = sp; bestP = p; }
         }
-        if (!chosen) {
-          paperOut = 4;
-          for (int p = 0; p < 5; ++p) {
-            if (stdScale(fits[p]) * maxDim >= 40) { paperOut = p; break; }
-          }
-          scaleOut = stdScale(fits[paperOut]);
-          areaOut = areas[paperOut];
-        }
+        if (bestP < 0) bestP = 4;
+        paperOut = bestP;
+        scaleOut = std::min(stdScale(std::max(fits[bestP], 1e-9)), kScales[ti]);
+        areaOut = areas[bestP];
       }
     };
     select(paper, scale, area);
@@ -1336,7 +1430,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     auto cell = [&](double x, double y, double w, double h, const std::string& label, const std::string& value,
                     double vh, bool bold) {
       out.Rect(kStyleThin, x, y, x + w, y + h);
-      if (!label.empty()) out.Text(x + 1.2, y + 0.8, 1.6, 0, 0, 2, false, w - 2, label);
+      if (!label.empty()) out.Text(x + 1.2, y + 0.8, 2.0, 0, 0, 2, false, w - 2, label);
       if (!value.empty()) out.Text(x + 1.5, y + h - 1.4, vh, 0, 0, 0, bold, w - 3, value);
     };
     const double rh = 8;
@@ -1386,12 +1480,13 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     const double nx0 = fr.l + 3, nx1 = tx0 - 4;
     if (nx1 - nx0 > 50) {
       double y = ty0 + 3.5;
-      const std::string notes = T(req, "notes");
+      std::string notes = T(req, "notes");
+      if (!extraNote.empty()) notes = notes.empty() ? extraNote : notes + "|" + extraNote;
       const std::string title = T(req, "L_notes");
       if (!notes.empty()) {
         if (!title.empty()) {
-          out.Text(nx0, y, 2.5, 0, 0, 0, true, 0, title);
-          y += 4.2;
+          out.Text(nx0, y + 0.5, 3.2, 0, 0, 0, true, 0, title);
+          y += 5.2;
         }
         size_t start = 0;
         int k = 1;
@@ -1399,9 +1494,9 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
           size_t e = notes.find('|', start);
           if (e == std::string::npos) e = notes.size();
           const std::string line = notes.substr(start, e - start);
-          if (!line.empty() && y < fr.b - (req.assembly ? 2 : 12)) {
-            out.Text(nx0, y, 2.2, 0, 0, 0, false, nx1 - nx0, std::to_string(k++) + ". " + line);
-            y += 3.8;
+          if (!line.empty() && y < fr.b - (req.assembly ? 2 : 14)) {
+            out.Text(nx0, y, 2.6, 0, 0, 0, false, nx1 - nx0, std::to_string(k++) + ". " + line);
+            y += 4.2;
           }
           start = e + 1;
         }
@@ -1415,17 +1510,17 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         static const double tcc[8] = {0.2, 0.3, 0.5, 0.8, 1.2, 2, 3, 4};
         static const double tv[8] = {-1, 0.5, 1, 1.5, 2.5, 4, 6, 8};
         const double* tab = tc == "f" ? tf : tc == "c" ? tcc : tc == "v" ? tv : tm;
-        const double tw = std::min(nx1 - nx0, 120.0);
-        const double c0 = 18, cw = (tw - c0) / 8, r0 = fr.b - 10, rr = 4.5;
+        const double tw = std::min(nx1 - nx0, 140.0);
+        const double c0 = 20, cw = (tw - c0) / 8, rr = 5.0, r0 = fr.b - 2 * rr - 1;
         out.Rect(kStyleThin, nx0, r0, nx0 + tw, r0 + 2 * rr);
         out.Line(kStyleThin, nx0, r0 + rr, nx0 + tw, r0 + rr);
-        out.Text(nx0 + 1, r0 + rr - 1.2, 1.8, 0, 0, 0, true, c0 - 2, "ISO 2768-" + tc);
-        out.Text(nx0 + 1, r0 + 2 * rr - 1.2, 1.8, 0, 0, 0, false, c0 - 2, "±");
+        out.Text(nx0 + 1, r0 + rr - 1.2, 2.2, 0, 0, 0, true, c0 - 2, "ISO 2768-" + tc);
+        out.Text(nx0 + 1, r0 + 2 * rr - 1.2, 2.2, 0, 0, 0, false, c0 - 2, "±");
         for (int i = 0; i < 8; ++i) {
           const double x = nx0 + c0 + i * cw;
           out.Line(kStyleThin, x, r0, x, r0 + 2 * rr);
-          out.Text(x + cw / 2, r0 + rr - 1.2, 1.6, 0, 1, 0, false, cw - 0.6, rng[i]);
-          out.Text(x + cw / 2, r0 + 2 * rr - 1.2, 1.8, 0, 1, 0, false, cw - 0.6,
+          out.Text(x + cw / 2, r0 + rr - 1.2, 2.0, 0, 1, 0, false, cw - 0.6, rng[i]);
+          out.Text(x + cw / 2, r0 + 2 * rr - 1.2, 2.4, 0, 1, 0, false, cw - 0.6,
                    tab[i] < 0 ? "-" : Num(tab[i], dec));
         }
         // Genel yüzey pürüzlülüğü sembolü (ISO 1302): talaşlı, Ra
@@ -1501,20 +1596,61 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     double totW = 0, totH = 0;
     for (int c = 0; c < ncols; ++c) totW += colW[c];
     for (int r = 0; r < nrows; ++r) totH += rowH[r];
-    const double gx = std::max(gapMin, ((area.r - area.l) - totW) / (ncols + 1));
-    const double gy = std::max(gapMin, ((area.b - area.t) - totH) / (nrows + 1));
-    double colX[3], rowY[3] = {0, 0, 0};
-    double x = area.l + gx;
-    for (int c = 0; c < ncols; ++c) { colX[c] = x; x += colW[c] + gx; }
+    double gx = gapMin, gy = gapMin;
+    double colX[3] = {0, 0, 0}, rowY[3] = {0, 0, 0};
     // birinci açı: ön satırı üstte; üçüncü açı: üst görünüş satırı üstte
     // fiziksel sıra (yukarıdan aşağı): birinci açı ön, üst, alt kesit; üçüncü açı üst, ön, alt kesit
     const int order[3] = {fa ? 0 : 1, fa ? 1 : 0, 2};
-    double y = area.t + gy;
-    for (int k = 0; k < 3; ++k) {
-      const int r = order[k];
-      if (r >= nrows) continue;
-      rowY[r] = y;
-      y += rowH[r] + gy;
+    auto grid = [&](double gcap) {
+      gx = std::max(gapMin, std::min(gcap, ((area.r - area.l) - totW) / (ncols + 1)));
+      gy = std::max(gapMin, std::min(gcap, ((area.b - area.t) - totH) / (nrows + 1)));
+      double x = area.l + gx;
+      for (int c = 0; c < ncols; ++c) { colX[c] = x; x += colW[c] + gx; }
+      double y = area.t + gy;
+      for (int k = 0; k < 3; ++k) {
+        const int r = order[k];
+        if (r >= nrows) continue;
+        rowY[r] = y;
+        y += rowH[r] + gy;
+      }
+    };
+    // Serbest izometrik için aday boş alanlar: (1) ön sütununun sağı, ön satırının dışı;
+    // (2) tüm ızgaranın altı; (3) tüm ızgaranın sağı. İzometriğin en büyük çıktığı seçilir.
+    Area isoArea = {0, 0, 0, 0};
+    auto isoFit = [&]() {
+      double gridR = area.l, gridB = area.t;
+      for (int c = 0; c < ncols; ++c) gridR = std::max(gridR, colX[c] + colW[c]);
+      for (int r = 0; r < nrows; ++r) gridB = std::max(gridB, rowY[r] + rowH[r]);
+      std::vector<Area> cands;
+      const double cx0 = colX[0] + colW[0] + 0.5 * gx;
+      if (fa) {
+        cands.push_back({cx0, rowY[0] + rowH[0] + 0.5 * gy, area.r, area.b});
+      } else {
+        cands.push_back({cx0, area.t, area.r, rowY[0] - 0.5 * gy});
+        cands.push_back({cx0, rowY[0] + rowH[0] + 0.5 * gy, area.r, area.b});
+      }
+      cands.push_back({area.l, gridB + 0.5 * gy, area.r, area.b});
+      cands.push_back({gridR + 0.5 * gx, area.t, area.r, area.b});
+      double fit = 0;
+      for (const Area& c : cands) {
+        const double f = std::min((c.r - c.l - 10) / std::max(views[kIso].W(), 1e-9),
+                                  (c.b - c.t - 14) / std::max(views[kIso].H(), 1e-9));
+        if (f > fit) {
+          fit = f;
+          isoArea = c;
+        }
+      }
+      return fit;
+    };
+    grid(1e9);
+    double isoFitS = 0;
+    if (isoFree) {
+      // Boşluklar eşit dağıtılınca izometrik ana ölçeğe sığmıyorsa ızgarayı sıkılaştır
+      isoFitS = isoFit();
+      if (isoFitS < scale * 0.9999) {
+        grid(22.0);
+        isoFitS = isoFit();
+      }
     }
     Placed pl[kViewCount];
     for (auto& p : pl) p.s = scale;
@@ -1545,6 +1681,28 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       pl[vi].cy = cy;
       pl[vi].mx = 0.5 * (views[vi].x0 + views[vi].x1);
       pl[vi].my = 0.5 * (views[vi].y0 + views[vi].y1);
+    }
+    double isoScale = scale;
+    if (isoFree) {
+      const double fit = isoFitS;
+      const double x0 = isoArea.l, x1 = isoArea.r, y0 = isoArea.t, y1 = isoArea.b;
+      if (fit > 0) {
+        double st = kScales[kScaleCount - 1];
+        for (double c : kScales) {
+          if (c <= fit * 1.0001) { st = c; break; }
+        }
+        isoScale = std::min(scale, st);
+        pl[kIso].s = isoScale;
+        pl[kIso].cx = 0.5 * (x0 + x1);
+        pl[kIso].cy = 0.5 * (y0 + y1);
+        pl[kIso].mx = 0.5 * (views[kIso].x0 + views[kIso].x1);
+        pl[kIso].my = 0.5 * (views[kIso].y0 + views[kIso].y1);
+        if (std::fabs(isoScale - scale) > 1e-9) {
+          out.Text(pl[kIso].cx, pl[kIso].Y(views[kIso].y0) + 7, 3.5, 0, 1, 0, false, 0, "(" + ScaleText(isoScale) + ")");
+        }
+      } else {
+        views[kIso].used = false;
+      }
     }
 
     // ---- Kesit taraması
@@ -1758,37 +1916,55 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       }
     }
 
-    // ---- Açıklamalar (delik, çap, yarıçap): görünüşün sağında sütun
+    // ---- Açıklamalar (delik, çap, yarıçap): görünüşün sağında / solunda sütun
     for (int vi = 0; vi < kViewCount; ++vi) {
-      std::vector<const Callout*> cs;
-      for (const Callout& c : callouts) {
-        if (c.view == vi) cs.push_back(&c);
-      }
-      if (cs.empty()) continue;
-      const Placed& p = pl[vi];
-      std::sort(cs.begin(), cs.end(), [&](const Callout* a, const Callout* b) { return p.Y(a->ay) < p.Y(b->ay); });
-      const double x0 = viewEdge(vi, kSideRight) + (sideCount[vi][kSideRight] > 0
-                                                        ? kDimFirst + (sideCount[vi][kSideRight] - 1) * kDimStep + 6
-                                                        : 8);
-      double nextY = p.Y(views[vi].y1) - 2;
-      // Toplam yükseklik görünüşten uzunsa yukarı kaydır
-      double total = 0;
-      for (const Callout* c : cs) total += 6.0 * static_cast<double>(c->lines.size()) + 2;
-      nextY = std::min(nextY, p.cy - total / 2);
-      for (const Callout* c : cs) {
-        const double ax = p.X(c->ax), ay = p.Y(c->ay);
-        double ty = std::max(nextY + 4, ay);
-        double w = 0;
-        for (const auto& l : c->lines) w = std::max(w, TextW(l, kDimText));
-        // yazı, referans çizgisinin üstünde
-        for (size_t k = 0; k < c->lines.size(); ++k) {
-          out.Text(x0 + 1, ty - 1 + 5.5 * static_cast<double>(k), kDimText, 0, 0, 0, false, 0, c->lines[k]);
+      for (int sd = 0; sd < 2; ++sd) {
+        std::vector<const Callout*> cs;
+        for (const Callout& c : callouts) {
+          if (c.view == vi && c.side == sd) cs.push_back(&c);
         }
-        out.Line(kStyleThin, x0, ty, x0 + w + 2, ty);
-        out.Line(kStyleThin, x0, ty, ax, ay);
-        out.Arrow(ax, ay, ax - x0, ay - ty);
-        nextY = ty + 5.5 * static_cast<double>(c->lines.size() - 1) + 3;
+        if (cs.empty()) continue;
+        const Placed& p = pl[vi];
+        std::sort(cs.begin(), cs.end(), [&](const Callout* a, const Callout* b) { return p.Y(a->ay) < p.Y(b->ay); });
+        const int dimSide = sd == 0 ? kSideRight : kSideLeft;
+        const double off = sideCount[vi][dimSide] > 0 ? kDimFirst + (sideCount[vi][dimSide] - 1) * kDimStep + 6 : 8;
+        const double x0 = sd == 0 ? viewEdge(vi, kSideRight) + off : viewEdge(vi, kSideLeft) - off;
+        const double dirX = sd == 0 ? 1 : -1;
+        const double lineH = 5.5;
+        double total = 0;
+        for (const Callout* c : cs) total += lineH * static_cast<double>(c->lines.size()) + 3;
+        // yazılar, okların hizasında; sığmazsa görünüş ortasına göre dağıt
+        double nextY = std::max(p.Y(views[vi].y1) + 3, std::min(p.cy - total / 2, p.Y(cs.front()->ay)));
+        for (const Callout* c : cs) {
+          double ax = p.X(c->ax), ay = p.Y(c->ay);
+          double ty = std::max(nextY + 4, ay);
+          double w = 0;
+          for (const auto& l : c->lines) w = std::max(w, TextW(l, kDimText));
+          if (c->r > 0) {
+            // ok çemberin yazıya bakan noktasına
+            const double rr = p.s * c->r;
+            const double dx = x0 - ax, dy = ty - ay;
+            const double dl = std::hypot(dx, dy);
+            if (dl > rr + 1e-6) {
+              ax += dx / dl * rr;
+              ay += dy / dl * rr;
+            }
+          }
+          for (size_t k = 0; k < c->lines.size(); ++k) {
+            out.Text(sd == 0 ? x0 + 1 : x0 - 1, ty - 1 + lineH * static_cast<double>(k), kDimText, 0, sd == 0 ? 0 : 2,
+                     0, false, 0, c->lines[k]);
+          }
+          out.Line(kStyleThin, x0, ty, x0 + dirX * (w + 2), ty);
+          out.Line(kStyleThin, x0, ty, ax, ay);
+          out.Arrow(ax, ay, ax - x0, ay - ty);
+          nextY = ty + lineH * static_cast<double>(c->lines.size() - 1) + 3;
+        }
       }
+    }
+    // ---- Bölüm daireleri
+    for (const PcdCircle& c : pcds) {
+      const Placed& p = pl[c.view];
+      out.Circle(kStyleCenter, p.X(c.cx), p.Y(c.cy), p.s * c.r);
     }
 
     // ---- Balonlar

@@ -51,6 +51,8 @@
     <string name="dw_l_sheet">Sayfa</string>
     <string name="dw_l_notes">NOTLAR</string>
     <string name="dw_w_depth">derinlik</string>
+    <string name="dw_w_pcd">bölüm dairesi</string>
+    <string name="dw_w_rnote">Belirtilmeyen radyüsler</string>
     <string name="dw_w_cbore">havşa</string>
     <string name="dw_w_csink">konik havşa</string>
     <string name="dw_b_pos">Poz</string>
