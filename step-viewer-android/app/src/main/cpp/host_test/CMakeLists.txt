@@ -30,3 +30,9 @@ add_executable(photo_cad_cli photo_cad_cli.cpp ../photo_cad.cpp)
 target_include_directories(photo_cad_cli PRIVATE "${OCCT_PREFIX}/include/opencascade")
 target_link_libraries(photo_cad_cli PRIVATE
   -Wl,--start-group ${OCCT_LIBS} -Wl,--end-group Threads::Threads ${CMAKE_DL_LIBS})
+# Teknik resim sayfası: sheet_test --gen klasor | sheet_test model.step cikti [--part i] [--assembly]
+add_executable(sheet_test sheet_test.cpp ../drawing_sheet.cpp ../hole_finder.cpp ../step_mesher.cpp ../pmi_extract.cpp ../mesh_model.cpp ../mesh_import.cpp)
+target_include_directories(sheet_test PRIVATE "${OCCT_PREFIX}/include/opencascade")
+target_compile_definitions(sheet_test PRIVATE STEPVIEWER_NO_ASSIMP)
+target_link_libraries(sheet_test PRIVATE
+  -Wl,--start-group ${OCCT_LIBS} -Wl,--end-group Threads::Threads ${CMAKE_DL_LIBS})
