@@ -71,6 +71,7 @@ class ModelRenderer(
     private var capProgram = 0
     private var capVbo = 0
     private var hasStencil = false
+    private var stencilBits = 0
     private var partTriStart = IntArray(0)
     private var partTriEnd = IntArray(0)
     private var partBox = FloatArray(0)      // parça başına minX, minY, minZ, maxX, maxY, maxZ
@@ -248,6 +249,7 @@ class ModelRenderer(
         GLES30.glGetIntegerv(GLES30.GL_STENCIL_BITS, bits, 0)
         val linked = IntArray(1)
         GLES30.glGetProgramiv(capProgram, GLES30.GL_LINK_STATUS, linked, 0)
+        stencilBits = bits[0]
         hasStencil = bits[0] > 0 && linked[0] != 0
         Log.i(TAG, "Kesit kapağı: stencil bitleri = ${bits[0]}")
 
@@ -685,9 +687,13 @@ class ModelRenderer(
         GLES30.glClearStencil(0)
         GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
         GLES30.glPolygonOffset(1f, 1f)
-        for (i in 0 until count) {
-            val p = cut[i]
-            // 1) Eşlik: kesilmiş parça yüzeyleri stencil'e
+        // Parçalar stencil bitlerine dağıtılır: her grupta tek temizleme, bit başına bir parça.
+        val bitsPerGroup = stencilBits.coerceIn(1, 8)
+        var g0 = 0
+        while (g0 < count) {
+            val g1 = minOf(count, g0 + bitsPerGroup)
+            // 1) Eşlik: her parçanın kesilmiş yüzeyleri kendi bitini çevirir
+            GLES30.glStencilMask(0xFF)
             GLES30.glClear(GLES30.GL_STENCIL_BUFFER_BIT)
             GLES30.glColorMask(false, false, false, false)
             GLES30.glDepthMask(false)
@@ -701,42 +707,54 @@ class ModelRenderer(
             GLES30.glUniform1f(uAlpha, 1f)
             setMeshClip(clip)
             bindMeshAttributes()
-            val s = partTriStart[p]
-            GLES30.glDrawElements(GLES30.GL_TRIANGLES, (partTriEnd[p] - s) * 3, GLES30.GL_UNSIGNED_INT, s * 3 * 4)
+            for (i in g0 until g1) {
+                val p = cut[i]
+                GLES30.glStencilMask(1 shl (i - g0))
+                val s = partTriStart[p]
+                GLES30.glDrawElements(GLES30.GL_TRIANGLES, (partTriEnd[p] - s) * 3, GLES30.GL_UNSIGNED_INT, s * 3 * 4)
+            }
             unbindMeshAttributes()
 
-            // 2) Kapak: düzlem dörtgeni, yalnızca stencil != 0 olan yerde
+            // 2) Kapaklar: düzlem dörtgeni, yalnızca parçanın biti 1 olan yerde
+            GLES30.glStencilMask(0)
             GLES30.glColorMask(true, true, true, true)
             GLES30.glDepthMask(true)
             GLES30.glEnable(GLES30.GL_DEPTH_TEST)
-            GLES30.glStencilFunc(GLES30.GL_NOTEQUAL, 0, 0xFF)
             GLES30.glStencilOp(GLES30.GL_KEEP, GLES30.GL_KEEP, GLES30.GL_KEEP)
             GLES30.glUseProgram(capProgram)
             GLES30.glUniformMatrix4fv(uCapMvp, 1, false, mvp, 0)
-            val base = capPartColor.getOrNull(p)
-                ?: floatArrayOf(partRgb[p * 3], partRgb[p * 3 + 1], partRgb[p * 3 + 2])
-            if (hidden) {
-                val bg = if (dark) 0.10f else 0.98f
-                GLES30.glUniform3f(uCapColor, bg, bg, bg)
-                GLES30.glUniform3f(uCapHatchColor, edge[0], edge[1], edge[2])
-            } else {
-                // Parça rengi kesit turuncusuna karıştırılır: komşu parçalar ayırt edilebilsin
-                val r = base[0] * 0.40f + CAP_R * 0.60f
-                val g = base[1] * 0.40f + CAP_G * 0.60f
-                val b = base[2] * 0.40f + CAP_B * 0.60f
-                GLES30.glUniform3f(uCapColor, r, g, b)
-                GLES30.glUniform3f(uCapHatchColor, r * 0.55f, g * 0.55f, b * 0.55f)
-            }
-            // Taramalar: komşu parçalarda yön ve aralık değişir (teknik resim kuralı)
-            val dir = if (i % 2 == 0) 1f else -1f
-            val sp = if ((i / 2) % 2 == 0) spacing else spacing * 1.4f
-            GLES30.glUniform3f(uCapHatch, sp, dir, 1.3f * density)
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, capVbo)
             GLES30.glEnableVertexAttribArray(0)
             GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0)
-            GLES30.glDrawArrays(GLES30.GL_TRIANGLES, i * 6, 6)
+            for (i in g0 until g1) {
+                val p = cut[i]
+                GLES30.glStencilFunc(GLES30.GL_NOTEQUAL, 0, 1 shl (i - g0))
+                if (hidden) {
+                    val bg = if (dark) 0.10f else 0.98f
+                    GLES30.glUniform3f(uCapColor, bg, bg, bg)
+                    GLES30.glUniform3f(uCapHatchColor, edge[0], edge[1], edge[2])
+                } else {
+                    // Parça rengi kesit turuncusuna karıştırılır: komşu parçalar ayırt edilebilsin
+                    val base = capPartColor.getOrNull(p)
+                    val br = base?.get(0) ?: partRgb[p * 3]
+                    val bgc = base?.get(1) ?: partRgb[p * 3 + 1]
+                    val bb = base?.get(2) ?: partRgb[p * 3 + 2]
+                    val r = br * 0.40f + CAP_R * 0.60f
+                    val g = bgc * 0.40f + CAP_G * 0.60f
+                    val b = bb * 0.40f + CAP_B * 0.60f
+                    GLES30.glUniform3f(uCapColor, r, g, b)
+                    GLES30.glUniform3f(uCapHatchColor, r * 0.55f, g * 0.55f, b * 0.55f)
+                }
+                // Taramalar: komşu parçalarda yön ve aralık değişir (teknik resim kuralı)
+                val dir = if (i % 2 == 0) 1f else -1f
+                val sp = if ((i / 2) % 2 == 0) spacing else spacing * 1.4f
+                GLES30.glUniform3f(uCapHatch, sp, dir, 1.3f * density)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, i * 6, 6)
+            }
             GLES30.glDisableVertexAttribArray(0)
+            g0 = g1
         }
+        GLES30.glStencilMask(0xFF)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
         GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
         GLES30.glDisable(GLES30.GL_STENCIL_TEST)
