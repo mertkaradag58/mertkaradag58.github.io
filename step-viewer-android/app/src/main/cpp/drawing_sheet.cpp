@@ -7,6 +7,7 @@
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
+#include <BRepBuilderAPI_Transform.hxx>
 #include <BRepGProp.hxx>
 #include <BRepLProp_SLProps.hxx>
 #include <BRepLib.hxx>
@@ -26,10 +27,13 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
 #include <gp_Ax2.hxx>
+#include <gp_Ax3.hxx>
+#include <gp_Trsf.hxx>
 #include <gp_Cylinder.hxx>
 #include <gp_Pln.hxx>
 
 #include <algorithm>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -138,7 +142,8 @@ class Out {
 std::string Num(double v, const std::string& dec) {
   if (std::fabs(v) < 0.005) v = 0;
   char b[48];
-  std::snprintf(b, sizeof(b), "%.2f", v);
+  // küçük parçalarda (ör. 0,075) iki hane yetmez
+  std::snprintf(b, sizeof(b), std::fabs(v) < 1.0 ? "%.3f" : "%.2f", v);
   std::string s(b);
   while (!s.empty() && s.back() == '0') s.pop_back();
   if (!s.empty() && s.back() == '.') s.pop_back();
@@ -314,6 +319,63 @@ void Bounds(ViewDef& v) {
   v.y1 = d;
 }
 
+// Görünen bir çizginin üzerine düşen gizli parçaları atar (arka yüzün kenarı ön kenarla çakışınca
+// gizli çizgi görünen çizginin üstüne biner; CAD'de kesikli renkli çizgi olarak görünür).
+void DropCoveredHidden(const std::vector<Seg>& vis, std::vector<Seg>& hid) {
+  if (vis.empty() || hid.empty()) return;
+  double x0 = 1e300, y0 = 1e300, x1 = -1e300, y1 = -1e300;
+  for (const Seg& s : vis) {
+    x0 = std::min({x0, s.x1, s.x2});
+    x1 = std::max({x1, s.x1, s.x2});
+    y0 = std::min({y0, s.y1, s.y2});
+    y1 = std::max({y1, s.y1, s.y2});
+  }
+  const double size = std::max(x1 - x0, y1 - y0);
+  if (!(size > 0)) return;
+  const double tol = std::max(1e-4, size * 2e-4);
+  const double cell = std::max(size / 256.0, 4 * tol);
+  auto ck = [&](double x, double y) {
+    return PtKey{static_cast<long long>(std::floor((x - x0) / cell)), static_cast<long long>(std::floor((y - y0) / cell))};
+  };
+  std::unordered_map<PtKey, std::vector<int>, PtKeyHash> grid;
+  for (size_t i = 0; i < vis.size(); ++i) {
+    const Seg& s = vis[i];
+    // çizgi boyunca örnekle; komşu hücreler (cell > tol) toleransı karşılar
+    const int n = 1 + static_cast<int>(std::hypot(s.x2 - s.x1, s.y2 - s.y1) / (0.5 * cell));
+    PtKey last{LLONG_MIN, LLONG_MIN};
+    for (int k = 0; k <= n; ++k) {
+      const double t = static_cast<double>(k) / n;
+      const PtKey c = ck(s.x1 + t * (s.x2 - s.x1), s.y1 + t * (s.y2 - s.y1));
+      if (c == last) continue;
+      last = c;
+      for (long long gx = c.x - 1; gx <= c.x + 1; ++gx)
+        for (long long gy = c.y - 1; gy <= c.y + 1; ++gy) {
+          auto& v = grid[{gx, gy}];
+          if (v.empty() || v.back() != static_cast<int>(i)) v.push_back(static_cast<int>(i));
+        }
+    }
+  }
+  auto near = [&](double x, double y) {
+    auto it = grid.find(ck(x, y));
+    if (it == grid.end()) return false;
+    for (int i : it->second) {
+      const Seg& s = vis[static_cast<size_t>(i)];
+      const double dx = s.x2 - s.x1, dy = s.y2 - s.y1, l2 = dx * dx + dy * dy;
+      double t = l2 > 0 ? ((x - s.x1) * dx + (y - s.y1) * dy) / l2 : 0;
+      t = std::max(0.0, std::min(1.0, t));
+      if (std::hypot(s.x1 + t * dx - x, s.y1 + t * dy - y) < tol) return true;
+    }
+    return false;
+  };
+  std::vector<Seg> keep;
+  keep.reserve(hid.size());
+  for (const Seg& h : hid) {
+    if (near(h.x1, h.y1) && near(h.x2, h.y2) && near(0.5 * (h.x1 + h.x2), 0.5 * (h.y1 + h.y2))) continue;
+    keep.push_back(h);
+  }
+  hid.swap(keep);
+}
+
 void RunHlr(const std::vector<TopoDS_Shape>& shapes, ViewDef& v, bool hidden,
             std::vector<std::vector<Poly2>>* perShape) {
   Handle(HLRBRep_PolyAlgo) algo = new HLRBRep_PolyAlgo();
@@ -329,10 +391,11 @@ void RunHlr(const std::vector<TopoDS_Shape>& shapes, ViewDef& v, bool hidden,
   AddEdges(hlr.OutLineVCompound(), segs);
   Chain(segs, v.vis);
   if (hidden) {
-    segs.clear();
-    AddEdges(hlr.HCompound(), segs);
-    AddEdges(hlr.OutLineHCompound(), segs);
-    Chain(segs, v.hid);
+    std::vector<Seg> hs;
+    AddEdges(hlr.HCompound(), hs);
+    AddEdges(hlr.OutLineHCompound(), hs);
+    DropCoveredHidden(segs, hs);
+    Chain(hs, v.hid);
   }
   if (perShape) {
     perShape->assign(shapes.size(), {});
@@ -346,6 +409,66 @@ void RunHlr(const std::vector<TopoDS_Shape>& shapes, ViewDef& v, bool hidden,
       }
       Chain(segs, (*perShape)[i]);
     }
+  }
+}
+
+int AxisOf(const gp_XYZ& d, const gp_XYZ ax[3]);
+
+// Eksenlere eğik duran tek parçayı (montaj koordinatında kaydedilmiş parça) en büyük düz yüzlerine
+// göre eksenlere hizalar; zaten hizalıysa dokunmaz.
+void AlignToPrincipal(TopoDS_Shape& shape) {
+  struct Dir {
+    gp_XYZ n;
+    double area;
+  };
+  std::vector<Dir> dirs;
+  double total = 0;
+  for (TopExp_Explorer ex(shape, TopAbs_FACE); ex.More(); ex.Next()) {
+    const TopoDS_Face& face = TopoDS::Face(ex.Current());
+    try {
+      BRepAdaptor_Surface s(face);
+      gp_XYZ n;
+      if (s.GetType() == GeomAbs_Plane) n = s.Plane().Axis().Direction().XYZ();
+      else if (s.GetType() == GeomAbs_Cylinder) n = s.Cylinder().Axis().Direction().XYZ();
+      else continue;
+      GProp_GProps gp;
+      BRepGProp::SurfaceProperties(face, gp);
+      // silindir ekseni düzlem normali kadar güçlü bir yön değil
+      const double a = gp.Mass() * (s.GetType() == GeomAbs_Plane ? 1.0 : 0.5);
+      total += a;
+      bool found = false;
+      for (Dir& d : dirs) {
+        if (std::fabs(d.n.Dot(n)) > 0.9995) { d.area += a; found = true; break; }
+      }
+      if (!found) dirs.push_back({n, a});
+    } catch (const Standard_Failure&) {
+    }
+  }
+  if (dirs.empty() || total <= 0) return;
+  std::sort(dirs.begin(), dirs.end(), [](const Dir& p, const Dir& q) { return p.area > q.area; });
+  const gp_XYZ n1 = dirs[0].n;
+  const Dir* second = nullptr;
+  for (const Dir& d : dirs) {
+    if (std::fabs(d.n.Dot(n1)) < 1e-3) { second = &d; break; }
+  }
+  const gp_XYZ ax[3] = {gp_XYZ(1, 0, 0), gp_XYZ(0, 1, 0), gp_XYZ(0, 0, 1)};
+  const bool n1ok = AxisOf(n1, ax) >= 0;
+  if (n1ok && (second == nullptr || AxisOf(second->n, ax) >= 0)) return;  // zaten hizalı
+  if (dirs[0].area < 0.1 * total) return;  // belirgin bir ana yön yok (serbest biçim)
+  gp_XYZ n2;
+  if (second) {
+    n2 = second->n;
+  } else {
+    n2 = std::fabs(n1.X()) < 0.9 ? gp_XYZ(1, 0, 0) : gp_XYZ(0, 1, 0);
+    n2 -= n1 * n2.Dot(n1);
+    n2.Normalize();
+  }
+  try {
+    gp_Trsf t;
+    t.SetTransformation(gp_Ax3(gp::Origin(), gp_Dir(n1), gp_Dir(n2)));  // n1 -> Z, n2 -> X
+    BRepBuilderAPI_Transform tr(shape, t, true);
+    if (tr.IsDone() && !tr.Shape().IsNull()) shape = tr.Shape();
+  } catch (const Standard_Failure&) {
   }
 }
 
@@ -522,6 +645,9 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
     if (!p.shape.IsNull()) shapes.push_back(p.shape);
   }
   if (shapes.empty() && !req.bomOnly) return false;
+  if (!req.assembly && !req.bomOnly && req.orientation == 0 && shapes.size() == 1) {
+    AlignToPrincipal(shapes[0]);
+  }
 
   Bnd_Box box;
   for (const auto& s : shapes) BRepBndLib::AddOptimal(s, box, false, false);
@@ -789,6 +915,14 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         if (!views[vi].used) continue;
         const double dd = std::fabs(c.dir.Dot(views[vi].dir));
         if (dd > 0.999) {
+          if (vi == kSection) {
+            // Kesitte yalnız kesit düzlemini delen silindirler görünür (arkada, malzeme içinde
+            // kalan kör deliklerin merkez işareti çizilmez)
+            const double fa0 = (c.loc + c.dir * (c.t0 - c.loc.Dot(c.dir))).Dot(F);
+            const double fa1 = (c.loc + c.dir * (c.t1 - c.loc.Dot(c.dir))).Dot(F);
+            const double tolF = 1e-3 * std::max(1.0, diag);
+            if (std::min(fa0, fa1) > cutF + tolF || std::max(fa0, fa1) < cutF - tolF) continue;
+          }
           const gp_Pnt2d p = views[vi].P(c.loc);
           marks.push_back({vi, p.X(), p.Y(), c.r});
         } else if (dd < 1e-3) {
@@ -1293,11 +1427,12 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   Area area = {0, 0, 1, 1};
   if (req.bomOnly) {
     // Satır sayısına göre kâğıt
-    paper = req.paper >= 0 ? req.paper : 0;
-    if (req.paper < 0) {
-      for (int p = 0; p < 5; ++p) {
+    // Seçilen kâğıda sığmayan satırlar kaybolmasın: gerekirse daha büyük kâğıda geçilir.
+    paper = req.paper >= 0 && req.paper < 5 ? req.paper : 0;
+    {
+      for (int p = paper; p < 5; ++p) {
         const Area fr = frameOf(p);
-        const int perBlock = static_cast<int>((fr.b - fr.t - kTitleH - 16) / kBomRow) - 1;
+        const int perBlock = static_cast<int>((fr.b - fr.t - kTitleH - 17) / kBomRow) - 1;  // çizimdeki hesapla aynı
         const int blocks = static_cast<int>((fr.r - fr.l - 8) / (kTitleW + 8));
         paper = p;
         if (perBlock * std::max(blocks, 1) >= nBom) break;
@@ -1503,8 +1638,8 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       }
       // ISO 2768-1 tablosu
       const std::string tc = T(req, "tolclass");
-      if (!req.assembly && !tc.empty()) {
-        static const char* rng[8] = {"0,5-3", "3-6", "6-30", "30-120", "120-400", "400-1000", "1000-2000", "2000-4000"};
+      if (!req.assembly && !req.bomOnly && !tc.empty()) {
+        const std::string rng[8] = {Num(0.5, dec) + "-3", "3-6", "6-30", "30-120", "120-400", "400-1000", "1000-2000", "2000-4000"};
         static const double tf[8] = {0.05, 0.05, 0.1, 0.15, 0.2, 0.3, 0.5, -1};
         static const double tm[8] = {0.1, 0.1, 0.2, 0.3, 0.5, 0.8, 1.2, 2};
         static const double tcc[8] = {0.2, 0.3, 0.5, 0.8, 1.2, 2, 3, 4};
@@ -1577,6 +1712,11 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
       }
       out.Rect(kStyleThick, x, y0, x + kTitleW, y + kBomRow);
       x += kTitleW + 8;
+    }
+    if (i < nBom) {
+      // A0'a da sığmayan (750+ satır) liste: eksik kalanı açıkça yaz
+      out.Text(fr.l + 6, ty0 - 3, 3.5, 0, 0, 0, true, 0,
+               "... +" + std::to_string(nBom - i) + " (" + T(req, "B_pos") + " " + req.bom[static_cast<size_t>(i)][0] + "...)");
     }
     return true;
   }

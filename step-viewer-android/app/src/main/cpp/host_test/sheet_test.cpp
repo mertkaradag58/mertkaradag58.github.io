@@ -8,7 +8,11 @@
 
 #include <BRepAlgoAPI_Cut.hxx>
 #include <BRepAlgoAPI_Fuse.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepBuilderAPI_Transform.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeSphere.hxx>
+#include <gp_Pln.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
 #include <STEPCAFControl_Writer.hxx>
 #include <TDataStd_Name.hxx>
@@ -201,6 +205,33 @@ int main(int argc, char** argv) {
     t4.SetTranslation(gp_Vec(70, 30, 15));
     WriteStep(dir + "/assembly.step", {{"Taban plakası", plate}, {"Kademeli mil", shaft}, {"Blok", block}},
               {{0, t1}, {1, t2}, {1, t3}, {2, t4}}, "Test montajı");
+    // Uç durumlar
+    {
+      gp_Trsf rot;
+      rot.SetRotation(gp_Ax1(gp::Origin(), gp_Dir(1, 1, 0.3)), 0.6);
+      WriteStep(dir + "/rotated.step", {{"Eğik plaka", BRepBuilderAPI_Transform(plate, rot, true).Shape()}}, {}, "");
+      gp_Trsf sm;
+      sm.SetScale(gp::Origin(), 0.01);
+      WriteStep(dir + "/tiny.step", {{"Mini parça", BRepBuilderAPI_Transform(plate, sm, true).Shape()}}, {}, "");
+      gp_Trsf big;
+      big.SetScale(gp::Origin(), 60);
+      WriteStep(dir + "/huge.step", {{"Dev şase", BRepBuilderAPI_Transform(plate, big, true).Shape()}}, {}, "");
+      WriteStep(dir + "/sheet.step", {{"Sac 2 mm", BRepPrimAPI_MakeBox(600, 300, 2).Shape()}}, {}, "");
+      WriteStep(dir + "/sphere.step", {{"Küre", BRepPrimAPI_MakeSphere(25).Shape()}}, {}, "");
+      // yalnız yüzey (katı yok)
+      WriteStep(dir + "/face.step", {{"Yüzey", BRepBuilderAPI_MakeFace(gp_Pln(gp::XOY()), 0, 50, 0, 30).Shape()}}, {}, "");
+      // 30 parçalı montaj, Türkçe ve uzun adlar
+      std::vector<std::pair<std::string, TopoDS_Shape>> ps;
+      std::vector<std::pair<int, gp_Trsf>> pls;
+      for (int i = 0; i < 30; ++i) {
+        ps.push_back({"Çelik ŞİŞ İĞNE ğüöç %% Ø" + std::to_string(i) + " çok uzun parça adı deneme metni",
+                      BRepPrimAPI_MakeCylinder(gp_Ax2(gp::Origin(), gp::DZ()), 3 + i * 0.5, 20 + i * 3).Shape()});
+        gp_Trsf t;
+        t.SetTranslation(gp_Vec((i % 6) * 40.0, (i / 6) * 40.0, 0));
+        pls.push_back({i, t});
+      }
+      WriteStep(dir + "/many.step", ps, pls, "Büyük montaj");
+    }
     std::printf("ok\n");
     return 0;
   }
@@ -213,6 +244,7 @@ int main(int argc, char** argv) {
   }
   DrawingSheetRequest req;
   int part = -1;
+  int bomRows = 40;
   for (int a = 3; a < argc; ++a) {
     if (!std::strcmp(argv[a], "--part") && a + 1 < argc) part = std::atoi(argv[++a]);
     else if (!std::strcmp(argv[a], "--assembly")) req.assembly = true;
@@ -222,6 +254,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[a], "--section") && a + 1 < argc) req.section = std::atoi(argv[++a]);
     else if (!std::strcmp(argv[a], "--nohidden")) req.hidden = false;
     else if (!std::strcmp(argv[a], "--third")) req.firstAngle = false;
+    else if (!std::strcmp(argv[a], "--bomrows") && a + 1 < argc) bomRows = std::atoi(argv[++a]);
+    else if (!std::strcmp(argv[a], "--nodims")) req.dims = false;
   }
   Texts(req, part >= 0 ? "Parça " + std::to_string(part) : "Montaj");
   for (int p = 0; p < mesh.partCount(); ++p) {
@@ -232,7 +266,7 @@ int main(int argc, char** argv) {
     req.parts.push_back(sp);
   }
   if (req.assembly || req.bomOnly) {
-    int n = req.bomOnly ? 40 : mesh.partCount();
+    int n = req.bomOnly ? bomRows : mesh.partCount();
     for (int i = 0; i < n; ++i) {
       req.bom.push_back({std::to_string(i + 1), "1", "Parça " + std::to_string(i + 1), "S235JR", "120 × 80 × 15", "1,1"});
     }
@@ -251,5 +285,19 @@ int main(int argc, char** argv) {
                 ps.volume, ps.roundDiameter, ps.roundLength);
   }
   WriteSvg(res, std::string(argv[2]) + ".svg");
+  // Ham çizim listesi (DXF dönüştürücüsünü masaüstünde denemek için)
+  if (FILE* f = std::fopen((std::string(argv[2]) + ".ops").c_str(), "wb")) {
+    const double info[3] = {res.paperW, res.paperH, res.scale};
+    std::fwrite(info, sizeof(double), 3, f);
+    std::fwrite(res.ops.data(), sizeof(float), res.ops.size(), f);
+    std::fclose(f);
+  }
+  if (FILE* f = std::fopen((std::string(argv[2]) + ".str").c_str(), "wb")) {
+    for (size_t k = 0; k < res.strings.size(); ++k) {
+      if (k) std::fputc(1, f);
+      std::fwrite(res.strings[k].data(), 1, res.strings[k].size(), f);
+    }
+    std::fclose(f);
+  }
   return ok ? 0 : 1;
 }

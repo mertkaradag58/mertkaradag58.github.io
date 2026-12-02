@@ -211,12 +211,50 @@ object DrawingExport {
         }
     }
 
-    private fun esc(s: String): String {
+    /**
+     * DXF metni yalnız ASCII: Ø, °, ± her CAD programının tanıdığı %%c, %%d, %%p denetim kodlarına;
+     * diğer karakterler (ş, ğ, İ, ×...) \U+XXXX biçimine çevrilir. Tek başına "%" iki kez yazılırsa
+     * kod sanılabileceğinden "%%%" ile kaçırılır.
+     */
+    internal fun esc(s: String): String {
         val sb = StringBuilder()
-        for (ch in s) {
-            if (ch.code in 32..126) sb.append(ch) else sb.append("\\U+").append(String.format(Locale.US, "%04X", ch.code))
+        var i = 0
+        while (i < s.length) {
+            val ch = s[i]
+            when {
+                ch == 'Ø' || ch == '⌀' || ch == 'ø' -> sb.append("%%c")
+                ch == '°' -> sb.append("%%d")
+                ch == '±' -> sb.append("%%p")
+                ch == '%' && i + 1 < s.length && s[i + 1] == '%' -> { sb.append("%%%%%%"); i++ }
+                ch.code in 32..126 -> sb.append(ch)
+                Character.isHighSurrogate(ch) && i + 1 < s.length -> {
+                    // BMP dışı (emoji vb.): CAD yazı tiplerinde yok
+                    sb.append('?'); i++
+                }
+                ch.code < 32 -> sb.append(' ')
+                else -> sb.append("\\U+").append(String.format(Locale.US, "%04X", ch.code))
+            }
+            i++
         }
         return sb.toString()
+    }
+
+    /** Arial'de yaklaşık yazı genişliği (yükseklik = büyük harf yüksekliği). */
+    internal fun textWidth(s: String, h: Float): Float {
+        var w = 0f
+        for (ch in s) {
+            w += when {
+                ch == ' ' || ch == 'i' || ch == 'l' || ch == 'ı' || ch == 'j' || ch == '.' || ch == ',' || ch == '\'' ||
+                    ch == 'I' || ch == 'İ' || ch == '|' || ch == ':' || ch == ';' || ch == '!' -> 0.39f
+                ch == 'f' || ch == 't' || ch == 'r' || ch == '(' || ch == ')' || ch == '-' || ch == '/' -> 0.5f
+                ch == 'm' || ch == 'w' -> 1.17f
+                ch == 'M' || ch == 'W' || ch == '%' -> 1.2f
+                ch.isUpperCase() || ch == 'Ø' || ch == '×' -> 0.95f
+                ch.isDigit() -> 0.78f
+                else -> 0.76f
+            }
+        }
+        return w * h
     }
 
     private val LAYERS = arrayOf("VISIBLE", "THIN", "HIDDEN", "CENTER", "FRAME", "CUT")
@@ -230,19 +268,28 @@ object DrawingExport {
     fun dxf(sheets: List<DrawingSheet>): String {
         val sb = StringBuilder()
         fun pair(code: Int, value: String) { sb.append(code).append('\n').append(value).append('\n') }
-        fun num(code: Int, value: Float) = pair(code, String.format(Locale.US, "%.4f", value))
+        fun num(code: Int, value: Float) =
+            pair(code, String.format(Locale.US, "%.4f", if (value.isFinite()) value else 0f))
+        fun finite(o: FloatArray, from: Int, count: Int): Boolean {
+            for (k in from until from + count) if (!o[k].isFinite()) return false
+            return true
+        }
         var totalW = 0f
         var maxH = 0f
         for (s in sheets) {
             totalW += s.paperW + 20f
             maxH = maxOf(maxH, s.paperH)
         }
-        pair(999, "Cepte CAD - units: mm")
         pair(0, "SECTION"); pair(2, "HEADER")
         pair(9, "\$ACADVER"); pair(1, "AC1009")
+        pair(9, "\$INSBASE"); num(10, 0f); num(20, 0f); num(30, 0f)
         pair(9, "\$EXTMIN"); num(10, 0f); num(20, 0f); num(30, 0f)
         pair(9, "\$EXTMAX"); num(10, totalW); num(20, maxH); num(30, 0f)
+        pair(9, "\$LIMMIN"); num(10, 0f); num(20, 0f)
+        pair(9, "\$LIMMAX"); num(10, totalW); num(20, maxH)
         pair(9, "\$LTSCALE"); num(40, 1f)
+        pair(9, "\$TEXTSTYLE"); pair(7, "STANDARD")
+        pair(9, "\$CLAYER"); pair(8, "0")
         pair(0, "ENDSEC")
         // Çizgi tipleri ve katmanlar
         pair(0, "SECTION"); pair(2, "TABLES")
@@ -253,12 +300,18 @@ object DrawingExport {
         pair(0, "LTYPE"); pair(2, "CENTER"); pair(70, "0"); pair(3, "____ _ ____"); pair(72, "65"); pair(73, "4"); num(40, 16f)
         num(49, 12f); num(49, -1.5f); num(49, 1f); num(49, -1.5f)
         pair(0, "ENDTAB")
-        pair(0, "TABLE"); pair(2, "LAYER"); pair(70, (LAYERS.size + 2).toString())
+        pair(0, "TABLE"); pair(2, "LAYER"); pair(70, (LAYERS.size + 3).toString())
+        pair(0, "LAYER"); pair(2, "0"); pair(70, "0"); pair(62, "7"); pair(6, "CONTINUOUS")
         for (i in LAYERS.indices) {
             pair(0, "LAYER"); pair(2, LAYERS[i]); pair(70, "0"); pair(62, LAYER_COLORS[i].toString()); pair(6, LAYER_LTYPES[i])
         }
         pair(0, "LAYER"); pair(2, "TEXT"); pair(70, "0"); pair(62, "7"); pair(6, "CONTINUOUS")
         pair(0, "LAYER"); pair(2, "FILL"); pair(70, "0"); pair(62, "7"); pair(6, "CONTINUOUS")
+        pair(0, "ENDTAB")
+        // Yazı stili: TrueType Arial (Türkçe harfler AutoCAD'in txt.shx'inde eksik olabilir)
+        pair(0, "TABLE"); pair(2, "STYLE"); pair(70, "1")
+        pair(0, "STYLE"); pair(2, "STANDARD"); pair(70, "0"); num(40, 0f); num(41, 1f); num(50, 0f)
+        pair(71, "0"); num(42, 2.5f); pair(3, "arial.ttf"); pair(4, "")
         pair(0, "ENDTAB")
         pair(0, "ENDSEC")
 
@@ -275,7 +328,9 @@ object DrawingExport {
                     DrawingSheet.OP_POLYLINE -> {
                         val layer = LAYERS[o[i + 1].toInt().coerceIn(0, 5)]
                         val n = o[i + 2].toInt()
-                        if (n == 2) {
+                        if (n < 2 || !finite(o, i + 3, 2 * n)) {
+                            // çizilemez
+                        } else if (n == 2) {
                             pair(0, "LINE"); pair(8, layer)
                             num(10, x(o[i + 3])); num(20, y(o[i + 4])); num(30, 0f)
                             num(11, x(o[i + 5])); num(21, y(o[i + 6])); num(31, 0f)
@@ -293,7 +348,7 @@ object DrawingExport {
                     DrawingSheet.OP_FILL -> {
                         val n = o[i + 1].toInt()
                         // dışbükey çokgen: üçgen yelpazesi (SOLID)
-                        for (k in 1 until n - 1) {
+                        if (finite(o, i + 2, 2 * n)) for (k in 1 until n - 1) {
                             pair(0, "SOLID"); pair(8, "FILL")
                             num(10, x(o[i + 2])); num(20, y(o[i + 3])); num(30, 0f)
                             num(11, x(o[i + 2 + 2 * k])); num(21, y(o[i + 3 + 2 * k])); num(31, 0f)
@@ -303,8 +358,10 @@ object DrawingExport {
                         i += 2 + 2 * n
                     }
                     DrawingSheet.OP_CIRCLE -> {
-                        pair(0, "CIRCLE"); pair(8, LAYERS[o[i + 1].toInt().coerceIn(0, 5)])
-                        num(10, x(o[i + 2])); num(20, y(o[i + 3])); num(30, 0f); num(40, o[i + 4])
+                        if (finite(o, i + 2, 3) && o[i + 4] > 0f) {
+                            pair(0, "CIRCLE"); pair(8, LAYERS[o[i + 1].toInt().coerceIn(0, 5)])
+                            num(10, x(o[i + 2])); num(20, y(o[i + 3])); num(30, 0f); num(40, o[i + 4])
+                        }
                         i += 5
                     }
                     DrawingSheet.OP_TEXT -> {
@@ -316,13 +373,13 @@ object DrawingExport {
                         val va = o[i + 6].toInt()
                         val maxW = o[i + 8]
                         val str = s.strings.getOrElse(o[i + 9].toInt()) { "" }
-                        if (str.isNotEmpty()) {
+                        if (str.isNotBlank() && finite(o, i + 1, 4) && th > 0f) {
                             pair(0, "TEXT"); pair(8, "TEXT")
                             num(10, x(tx)); num(20, y(ty)); num(30, 0f)
                             num(40, th)
                             pair(1, esc(str))
                             if (ang != 0f) num(50, ang)
-                            val est = str.length * th * 0.75f
+                            val est = textWidth(str, th)
                             if (maxW > 0f && est > maxW) num(41, maxW / est)
                             val dxfV = when (va) { 1 -> 2; 2 -> 3; else -> 0 }
                             if (ha != 0 || dxfV != 0) {
