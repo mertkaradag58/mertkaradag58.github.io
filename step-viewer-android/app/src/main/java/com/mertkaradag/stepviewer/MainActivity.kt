@@ -179,6 +179,12 @@ class MainActivity : AppCompatActivity() {
         if (uri != null) runQcPdf(uri)
     }
 
+    private val exportCutList = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        val bom = pendingCutList
+        pendingCutList = null
+        if (uri != null && bom != null) runCutListSave(uri, bom)
+    }
+
     private val exportCsv = registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri != null) runBomExport(uri)
     }
@@ -2434,9 +2440,26 @@ class MainActivity : AppCompatActivity() {
     // Teknik resim
     // -----------------------------------------------------------------------
 
-    private class DrawingJob(val views: TechDrawing.Views, val layout: TechDrawing.Layout, val texts: TechDrawing.Texts)
+    private var pendingDrawing: List<DrawingSheet>? = null
+    private var pendingCutList: DrawingBom? = null
 
-    private var pendingDrawing: DrawingJob? = null
+    /** Teknik resimde ve kesim listesinde kullanılan yoğunluk (g/cm³). */
+    private fun drawingDensity(): Double {
+        val dens = resources.getStringArray(R.array.material_densities).map { it.toDouble() }
+        val d = dens.getOrElse(DrawingPrefs.materialIndex) { 7.85 }
+        if (d > 0) return d
+        return DrawingPrefs.customDensity.replace(',', '.').toDoubleOrNull() ?: 0.0
+    }
+
+    private fun drawingMaterialText(): String {
+        val code = DrawingPrefs.materialCode
+        if (code.isNotBlank()) return code
+        val names = resources.getStringArray(R.array.material_names)
+        val dens = resources.getStringArray(R.array.material_densities).map { it.toDouble() }
+        val i = DrawingPrefs.materialIndex
+        if (dens.getOrElse(i) { 1.0 } <= 0) return ""
+        return names.getOrElse(i) { "" }.substringBefore(" (").trim()
+    }
 
     private fun showDrawing() {
         val mesh = currentMesh ?: return
@@ -2444,14 +2467,16 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.drawing_cad_only, Toast.LENGTH_LONG).show()
             return
         }
+        if (!DrawingPrefs.setupDone) {
+            TitleBlockDialog.show(this) { _ -> showDrawing() }
+            return
+        }
         val visible = partVisible.copyOf()
-        val ids = if (visible.all { it }) null else visible.indices.filter { visible[it] }.toIntArray()
-        if (ids != null && ids.isEmpty()) return
-        val zUp = !yUp
+        if (visible.none { it }) return
         showBusy(getString(R.string.drawing_busy))
         executor.execute {
-            val views = try {
-                TechDrawing.load(ids, zUp)
+            val bom = try {
+                DrawingBom.build(mesh, visible) { exportPartName(mesh, it) }
             } catch (_: Throwable) {
                 null
             }
@@ -2459,49 +2484,184 @@ class MainActivity : AppCompatActivity() {
                 if (isDestroyed) return@runOnUiThread
                 hideBusy()
                 if (mesh !== currentMesh) return@runOnUiThread
-                if (views == null) {
+                if (bom == null || bom.rows.isEmpty()) {
                     Toast.makeText(this, R.string.drawing_failed, Toast.LENGTH_LONG).show()
                     return@runOnUiThread
                 }
-                val texts = TechDrawing.Texts(
-                    name = baseFileName(),
-                    nameLabel = getString(R.string.drawing_t_name),
-                    scaleLabel = getString(R.string.drawing_t_scale),
-                    dateLabel = getString(R.string.drawing_t_date),
-                    date = DateFormat.getDateFormat(this).format(java.util.Date()),
-                    unitLabel = getString(R.string.drawing_t_unit),
-                    projectionLabel = getString(R.string.drawing_t_projection),
-                    sheetLabel = getString(R.string.drawing_t_sheet),
-                    app = getString(R.string.app_name),
-                )
-                DrawingDialog(
+                if (bom.rows.size == 1) {
+                    openDrawings(mesh, bom, listOf(partSpec(bom.rows[0])))
+                    return@runOnUiThread
+                }
+                DrawingChooser.show(
                     context = this,
-                    views = views,
-                    texts = texts,
-                    onSavePdf = { l ->
-                        pendingDrawing = DrawingJob(views, l, texts)
-                        exportDrawingPdf.launch(baseFileName() + "_teknik_resim.pdf")
+                    bom = bom,
+                    density = drawingDensity(),
+                    onChoice = { c ->
+                        val specs = when (c) {
+                            DrawingChooser.CHOICE_ALL -> assemblySpecs(mesh, bom) + bom.rows.map { partSpec(it) }
+                            DrawingChooser.CHOICE_ASSEMBLY -> assemblySpecs(mesh, bom)
+                            else -> listOf(partSpec(bom.rows[c]))
+                        }
+                        openDrawings(mesh, bom, specs)
                     },
-                    onSaveDxf = { l ->
-                        pendingDrawing = DrawingJob(views, l, texts)
-                        exportDrawingDxf.launch(baseFileName() + "_teknik_resim.dxf")
+                    onCsv = {
+                        pendingCutList = bom
+                        exportCutList.launch(baseFileName() + "_kesim_listesi.csv")
                     },
-                    onSharePdf = { l -> shareDrawingPdf(DrawingJob(views, l, texts)) },
-                ).show()
+                )
             }
         }
     }
 
-    private fun runDrawingSave(uri: Uri, job: DrawingJob, pdf: Boolean) {
+    private fun partSpec(r: DrawingBom.Row) = DrawingSpec(DrawingSpec.KIND_PART, r.name, r, hidden = false)
+
+    private fun assemblySpecs(mesh: StepMesh, bom: DrawingBom): List<DrawingSpec> {
+        val name = mesh.tree.firstOrNull { it.isAssembly && it.name.isNotBlank() }?.name ?: baseFileName()
+        val out = arrayListOf(DrawingSpec(DrawingSpec.KIND_ASSEMBLY, name, null, hidden = false))
+        if (bom.rows.size > BOM_ROWS_ON_SHEET) {
+            out += DrawingSpec(DrawingSpec.KIND_BOM, getString(R.string.dw_bom_sheet), null, hidden = false)
+        }
+        return out
+    }
+
+    private fun openDrawings(mesh: StepMesh, bom: DrawingBom, specs: List<DrawingSpec>) {
+        val zUp = !yUp
+        DrawingViewer(
+            context = this,
+            specs = specs,
+            generate = { spec, index, count -> generateSheet(mesh, bom, specs, spec, index, count, zUp) },
+            onEditTitleBlock = { done -> TitleBlockDialog.show(this) { changed -> if (changed) done() } },
+            onSavePdf = { sheets ->
+                pendingDrawing = sheets
+                exportDrawingPdf.launch(baseFileName() + "_teknik_resim.pdf")
+            },
+            onSaveDxf = { sheets ->
+                pendingDrawing = sheets
+                exportDrawingDxf.launch(baseFileName() + "_teknik_resim.dxf")
+            },
+            onSharePdf = { sheets -> shareDrawingPdf(sheets) },
+        ).show()
+    }
+
+    /** Görüntüleyicinin iş parçacığında çağrılır. */
+    private fun generateSheet(
+        mesh: StepMesh,
+        bom: DrawingBom,
+        specs: List<DrawingSpec>,
+        spec: DrawingSpec,
+        index: Int,
+        count: Int,
+        zUp: Boolean,
+    ): DrawingSheet? {
+        if (mesh !== currentMesh) return null
+        val density = drawingDensity()
+        val material = drawingMaterialText()
+        val sep = java.text.DecimalFormatSymbols.getInstance().decimalSeparator
+        val tol = DrawingPrefs.tolClass
+        val tol2 = when (tol) { "f" -> "H"; "m" -> "K"; else -> "L" }
+        val tolText = "ISO 2768-$tol$tol2"
+        val prefix = DrawingPrefs.numberPrefix.ifBlank {
+            baseFileName().uppercase(Locale.getDefault()).replace(Regex("[^\\p{L}\\p{N}]+"), "-").trim('-').take(18).ifBlank { "CC" }
+        }
+        val t = HashMap<String, String>()
+        t["dec"] = sep.toString()
+        for ((k, id) in listOf(
+            "L_company" to R.string.dw_l_company, "L_title" to R.string.dw_l_title, "L_drawn" to R.string.dw_l_drawn,
+            "L_date" to R.string.dw_l_date, "L_checked" to R.string.dw_l_checked, "L_approved" to R.string.dw_l_approved,
+            "L_material" to R.string.dw_l_material, "L_tol" to R.string.dw_l_tol, "L_mass" to R.string.dw_l_mass,
+            "L_surface" to R.string.dw_l_surface, "L_scale" to R.string.dw_l_scale, "L_paper" to R.string.dw_l_paper,
+            "L_proj" to R.string.dw_l_proj, "L_unit" to R.string.dw_l_unit, "L_dwgno" to R.string.dw_l_dwgno,
+            "L_rev" to R.string.dw_l_rev, "L_sheet" to R.string.dw_l_sheet, "L_notes" to R.string.dw_l_notes,
+            "W_depth" to R.string.dw_w_depth, "W_cbore" to R.string.dw_w_cbore, "W_csink" to R.string.dw_w_csink,
+            "W_pcd" to R.string.dw_w_pcd, "W_rnote" to R.string.dw_w_rnote,
+            "B_pos" to R.string.dw_b_pos, "B_qty" to R.string.dw_b_qty, "B_name" to R.string.dw_b_name,
+            "B_mat" to R.string.dw_b_mat, "B_size" to R.string.dw_b_size, "B_mass" to R.string.dw_b_mass,
+            "L_bomtitle" to R.string.dw_bom_sheet,
+        )) t[k] = getString(id)
+        t["company"] = DrawingPrefs.company
+        t["drawn"] = DrawingPrefs.drawn
+        t["checked"] = DrawingPrefs.checked
+        t["approved"] = DrawingPrefs.approved
+        t["date"] = DateFormat.getDateFormat(this).format(java.util.Date())
+        t["title"] = spec.title
+        t["tol"] = tolText
+        t["tolclass"] = tol
+        t["surface"] = DrawingPrefs.surface
+        t["rev"] = DrawingPrefs.revision
+        t["sheet"] = "${index + 1} / $count"
+        t["app"] = getString(R.string.dw_made_with)
+        val hasBomSheet = specs.any { it.kind == DrawingSpec.KIND_BOM }
+        val bomRows = bom.rows.map { r ->
+            val m = r.massKg(density)
+            listOf(r.pos.toString(), r.qty.toString(), r.name, material, DrawingBom.stock(r), if (m > 0) DrawingBom.mass(m) else "")
+        }
+        val opts = intArrayOf(
+            if (spec.kind == DrawingSpec.KIND_ASSEMBLY) 1 else 0,
+            if (spec.kind == DrawingSpec.KIND_BOM) 1 else 0,
+            if (zUp) 1 else 0,
+            spec.orientation,
+            spec.paper,
+            if (spec.hidden) 1 else 0,
+            spec.section,
+            if (spec.dims) 1 else 0,
+            if (DrawingPrefs.firstAngle) 1 else 0,
+        )
+        return when (spec.kind) {
+            DrawingSpec.KIND_PART -> {
+                val r = spec.row ?: return null
+                val m = r.massKg(density)
+                t["material"] = material
+                t["mass"] = if (m > 0) DrawingBom.mass(m) + " kg" else ""
+                t["dwgno"] = "$prefix-" + String.format(Locale.US, "%02d", r.pos)
+                t["notes"] = listOf(
+                    getString(R.string.dw_n_units),
+                    getString(R.string.dw_n_tol, tolText),
+                    getString(R.string.dw_n_edges),
+                    getString(R.string.dw_n_qty, r.qty),
+                ).joinToString("|")
+                DrawingSheet.load(intArrayOf(r.parts[0]), true, null, opts, t, null)
+            }
+            DrawingSpec.KIND_ASSEMBLY -> {
+                val ids = ArrayList<Int>()
+                val items = ArrayList<Int>()
+                for (r in bom.rows) for (p in r.parts) {
+                    ids += p
+                    items += r.pos
+                }
+                val tm = bom.totalMassKg(density)
+                t["material"] = getString(R.string.dw_various)
+                t["mass"] = if (tm > 0) DrawingBom.mass(tm) + " kg" else ""
+                t["dwgno"] = "$prefix-00"
+                val notes = arrayListOf(
+                    getString(R.string.dw_n_units),
+                    getString(R.string.dw_n_balloons),
+                    getString(R.string.dw_n_total, bom.rows.size, bom.totalQty),
+                )
+                if (hasBomSheet) notes += getString(R.string.dw_n_bom_sheet)
+                t["notes"] = notes.joinToString("|")
+                DrawingSheet.load(ids.toIntArray(), false, items.toIntArray(), opts, t, if (hasBomSheet) null else bomRows)
+            }
+            else -> {
+                val tm = bom.totalMassKg(density)
+                t["material"] = getString(R.string.dw_various)
+                t["mass"] = if (tm > 0) DrawingBom.mass(tm) + " kg" else ""
+                t["dwgno"] = "$prefix-00"
+                t["notes"] = getString(R.string.dw_n_total, bom.rows.size, bom.totalQty)
+                DrawingSheet.load(null, false, null, opts, t, bomRows)
+            }
+        }
+    }
+
+    private fun runDrawingSave(uri: Uri, sheets: List<DrawingSheet>, pdf: Boolean) {
         val name = displayName(uri)
         showBusy(getString(R.string.export_busy))
         executor.execute {
             val result = runCatching {
                 contentResolver.openOutputStream(uri, "w")?.use { out ->
                     if (pdf) {
-                        TechDrawing.pdf(job.views, job.layout, job.texts, out)
+                        DrawingExport.pdf(sheets, out)
                     } else {
-                        out.write(TechDrawing.dxf(job.views, job.layout, job.texts).toByteArray(Charsets.US_ASCII))
+                        out.write(DrawingExport.dxf(sheets).toByteArray(Charsets.US_ASCII))
                     }
                 } ?: throw IOException("open")
             }
@@ -2517,23 +2677,63 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun shareDrawingPdf(job: DrawingJob) {
-        try {
-            val dir = File(cacheDir, "shared").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val file = File(dir, baseFileName() + "_teknik_resim.pdf")
-            file.outputStream().use { TechDrawing.pdf(job.views, job.layout, job.texts, it) }
-            val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
-            val send = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
-                putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_TEXT, currentName)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    private fun runCutListSave(uri: Uri, bom: DrawingBom) {
+        val name = displayName(uri)
+        val headers = listOf(
+            getString(R.string.dw_b_pos), getString(R.string.dw_b_name), getString(R.string.dw_b_qty),
+            getString(R.string.dw_b_mat), getString(R.string.dw_b_size), getString(R.string.dw_c_l),
+            getString(R.string.dw_c_w), getString(R.string.dw_c_t), getString(R.string.dw_c_unit_mass),
+            getString(R.string.dw_c_total_mass),
+        )
+        val csv = bom.csv(headers, drawingMaterialText(), drawingDensity(), getString(R.string.bom_h_total))
+        executor.execute {
+            val result = runCatching {
+                contentResolver.openOutputStream(uri, "w")?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                    ?: throw IOException("open")
             }
-            startActivity(Intent.createChooser(send, getString(R.string.share_title)))
-            adAfterShare = true
-        } catch (e: Exception) {
-            Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess {
+                    Toast.makeText(this, getString(R.string.bom_done, name), Toast.LENGTH_LONG).show()
+                }.onFailure {
+                    Toast.makeText(this, R.string.export_failed, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun shareDrawingPdf(sheets: List<DrawingSheet>) {
+        showBusy(getString(R.string.export_busy))
+        executor.execute {
+            val result = runCatching {
+                val dir = File(cacheDir, "shared").apply { mkdirs() }
+                dir.listFiles()?.forEach { it.delete() }
+                val file = File(dir, baseFileName() + "_teknik_resim.pdf")
+                file.outputStream().use { DrawingExport.pdf(sheets, it) }
+                file
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                hideBusy()
+                val file = result.getOrNull()
+                if (file == null) {
+                    Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                try {
+                    val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "application/pdf"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        putExtra(Intent.EXTRA_TEXT, currentName)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                    adAfterShare = true
+                } catch (e: Exception) {
+                    Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -3092,6 +3292,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Bundan çok satırlı parça listesi montaj resmine sığmaz; ayrı sayfaya çıkar. */
+        private const val BOM_ROWS_ON_SHEET = 16
         private const val MENU_INFO = 1
         private const val MENU_SHARE = 2
         private const val MENU_ABOUT = 3
