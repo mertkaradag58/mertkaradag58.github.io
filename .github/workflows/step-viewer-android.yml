@@ -141,6 +141,7 @@ jobs:
           name: step-viewer-apk
           path: step-viewer-android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
+          retention-days: 1   # derleme dosyaları 1 gün sonra silinir (Actions depolama kotası)
 
       - uses: actions/upload-artifact@v4
         if: env.STEP_KEYSTORE != ''
@@ -148,3 +149,4 @@ jobs:
           name: step-viewer-play-aab
           path: step-viewer-android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+          retention-days: 1   # derleme dosyaları 1 gün sonra silinir (Actions depolama kotası)
