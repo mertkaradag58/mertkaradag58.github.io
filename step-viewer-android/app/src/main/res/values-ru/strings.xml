@@ -54,10 +54,6 @@
     <string name="menu_remove_ads">Убрать рекламу</string>
     <string name="menu_remove_ads_price">Убрать рекламу (%1$s)</string>
     <string name="menu_restore_purchase">Восстановить покупку</string>
-    <string name="billing_thanks">Спасибо! Реклама убрана.</string>
-    <string name="billing_restored">Покупка восстановлена, реклама убрана.</string>
-    <string name="billing_nothing_to_restore">Для этого аккаунта Google покупка без рекламы не найдена.</string>
-    <string name="billing_pending">Платёж ожидает подтверждения. Реклама исчезнет после подтверждения.</string>
     <string name="billing_unavailable">Сейчас нет связи с Google Play. Проверьте интернет и повторите попытку.</string>
     <string name="billing_failed">Не удалось завершить покупку. Повторите попытку.</string>
     <string name="share_title">Поделиться изображением</string>

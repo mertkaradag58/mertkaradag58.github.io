@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pro_buy">Перейти на Pro</string>
+    <string name="pro_not_now">Не сейчас</string>
+    <string name="pro_trial_left">Бесплатная проба: %1$s · осталось %2$d</string>
+    <string name="pro_trial_last">Последняя бесплатная проба «%1$s» использована</string>
+    <string name="pro_locked_feature">«%1$s» — функция Pro, бесплатные пробы закончились.</string>
+    <string name="pro_benefits">С Pro:\n• Чертёж (PDF/DXF) и грань → DXF\n• Развёртка листового металла\n• Отчёт контроля качества\n• Расчёт стоимости\n• Экспорт STL/OBJ/GLB и спецификация (CSV)\n• Модель по фото\n• Без рекламы</string>
+    <string name="pro_price_line">Разовая покупка · %1$s · без подписки</string>
+    <string name="pro_price_line_noprice">Разовая покупка · без подписки</string>
+    <string name="t_go_pro">Перейти на Pro</string>
+    <string name="pro_active">Pro активен</string>
+    <string name="pro_active_sub">Все инструменты открыты. Спасибо!</string>
+    <string name="settings_pro_sub">Все инструменты + без рекламы · %1$s</string>
+    <string name="settings_pro_sub_noprice">Все инструменты + без рекламы · разово</string>
+    <string name="billing_thanks">Спасибо! Cepte CAD Pro открыт.</string>
+    <string name="billing_restored">Покупка восстановлена: Cepte CAD Pro активен.</string>
+    <string name="billing_nothing_to_restore">Для этого аккаунта Google покупка Pro не найдена.</string>
+    <string name="billing_pending">Платёж ожидает подтверждения. Pro откроется после подтверждения.</string>
+</resources>

@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var modelView: ModelView
     private lateinit var ads: Ads
     private lateinit var billing: Billing
+    private lateinit var pro: ProGate
     /** Paylaşım ekranından dönünce tam ekran reklam gösterilsin. */
     private var adAfterShare = false
     private lateinit var titleText: TextView
@@ -289,7 +290,7 @@ class MainActivity : AppCompatActivity() {
             runInBackground = { task -> ioExecutor.execute(task) },
             runOnUi = { task -> runOnUiThread { if (!isDestroyed) task() } },
             onOpenFile = { pickFile() },
-            onPhotoCad = { openPhotoCad() },
+            onPhotoCad = { pro.run("photo", getString(R.string.t_photo)) { openPhotoCad() } },
             onAddFolder = { addFolder() },
             onOpenUri = { uri, _ -> loadModel(uri, persist = true) },
             onRemoveFolder = { f ->
@@ -314,6 +315,7 @@ class MainActivity : AppCompatActivity() {
             onMessage = { res -> if (!isDestroyed) Toast.makeText(this, res, Toast.LENGTH_LONG).show() },
         )
         // Reklamsız alınmışsa reklam altyapısı (ve onay formu) hiç başlatılmaz
+        pro = ProGate(this, billing)
         if (billing.adFree) ads.disable() else ads.start()
         billing.start()
 
@@ -387,7 +389,7 @@ class MainActivity : AppCompatActivity() {
         explodeCard = findViewById(R.id.explode_card)
         explodeSlider = findViewById(R.id.explode_slider)
 
-        findViewById<View>(R.id.measure_to_report).setOnClickListener { addMeasureToReport() }
+        findViewById<View>(R.id.measure_to_report).setOnClickListener { pro.run("qc", getString(R.string.t_qc)) { addMeasureToReport() } }
         findViewById<View>(R.id.measure_to_fit).setOnClickListener { openFitFromMeasure() }
 
         loupeView = findViewById(R.id.loupe_view)
@@ -528,11 +530,21 @@ class MainActivity : AppCompatActivity() {
         ) {
             t += ToolsSheet.Tool(id, cat, icon, getString(title), caption, enabled, badge, keywords, action)
         }
+        /** Pro aracı: Pro değilse PRO rozeti, dokununca deneme hakkı veya satın alma ekranı. */
+        fun addPro(
+            id: String, cat: String, icon: Int, title: Int, caption: String?, enabled: Boolean = true,
+            badge: String? = null, keywords: String = "", action: () -> Unit,
+        ) {
+            val proBadge = pro.badge()
+            val b = listOfNotNull(proBadge, badge).joinToString(" · ").ifEmpty { null }
+            val name = getString(title)
+            add(id, cat, icon, title, caption, enabled, b, keywords) { pro.run(id, name, action) }
+        }
         // Model
         add("info", "model", R.drawable.ic_info, R.string.t_info, getString(R.string.c_info), hasModel) { showModelInfo() }
-        add("cost", "model", R.drawable.ic_calc, R.string.t_cost, getString(R.string.c_cost), hasModel) { showCost() }
+        addPro("cost", "model", R.drawable.ic_calc, R.string.t_cost, getString(R.string.c_cost), hasModel) { showCost() }
         add("holes", "model", R.drawable.ic_holes, R.string.t_holes, getString(R.string.c_holes), hasModel) { showHoleTable() }
-        add("bom", "model", R.drawable.ic_list, R.string.t_bom, getString(R.string.c_bom), hasModel) { showBomDialog() }
+        addPro("bom", "model", R.drawable.ic_list, R.string.t_bom, getString(R.string.c_bom), hasModel) { showBomDialog() }
         add("note_add", "model", R.drawable.ic_bookmark, R.string.t_note_add, getString(R.string.c_note_add), hasModel) {
             startPick(PICK_NOTE, R.string.note_pick_hint)
         }
@@ -543,15 +555,15 @@ class MainActivity : AppCompatActivity() {
             add("pmi", "model", R.drawable.ic_pmi, R.string.t_pmi, getString(R.string.c_pmi)) { showPmiDialog() }
         }
         // Atölye
-        add("drawing", "workshop", R.drawable.ic_drawing, R.string.t_drawing, getString(R.string.c_drawing), hasModel) { showDrawing() }
-        add("dxf", "workshop", R.drawable.ic_dxf, R.string.t_dxf, getString(R.string.c_dxf), hasModel, keywords = getString(R.string.kw_dxf)) { startDxfPick() }
-        add("sheet", "workshop", R.drawable.ic_sheet, R.string.t_sheet, getString(R.string.c_sheet), hasModel) { startSheetPick() }
-        add("qc", "workshop", R.drawable.ic_qc, R.string.t_qc, getString(R.string.c_qc), hasModel) { showInspection() }
+        addPro("drawing", "workshop", R.drawable.ic_drawing, R.string.t_drawing, getString(R.string.c_drawing), hasModel) { showDrawing() }
+        addPro("dxf", "workshop", R.drawable.ic_dxf, R.string.t_dxf, getString(R.string.c_dxf), hasModel, keywords = getString(R.string.kw_dxf)) { startDxfPick() }
+        addPro("sheet", "workshop", R.drawable.ic_sheet, R.string.t_sheet, getString(R.string.c_sheet), hasModel) { startSheetPick() }
+        addPro("qc", "workshop", R.drawable.ic_qc, R.string.t_qc, getString(R.string.c_qc), hasModel) { showInspection() }
         add("fit", "workshop", R.drawable.ic_shaft, R.string.t_fit, getString(R.string.c_fit)) { FitDialog(this).show() }
-        add("photo", "workshop", R.drawable.ic_camera_alt, R.string.t_photo, getString(R.string.c_photo), badge = getString(R.string.badge_beta)) { openPhotoCad() }
+        addPro("photo", "workshop", R.drawable.ic_camera_alt, R.string.t_photo, getString(R.string.c_photo), badge = getString(R.string.badge_beta)) { openPhotoCad() }
         // Paylaş
         add("share", "share", R.drawable.ic_share, R.string.t_share, getString(R.string.c_share), hasModel) { shareScreenshot() }
-        add("export", "share", R.drawable.ic_download, R.string.t_export, getString(R.string.c_export), hasModel) { showExportDialog() }
+        addPro("export", "share", R.drawable.ic_download, R.string.t_export, getString(R.string.c_export), hasModel) { showExportDialog() }
         add("markup", "share", R.drawable.ic_pen, R.string.t_markup, getString(R.string.c_markup), hasModel) { startMarkup() }
         add("print", "share", R.drawable.ic_print, R.string.t_print, getString(R.string.c_print), hasModel) { printScreenshot() }
         add("ar", "share", R.drawable.ic_ar, R.string.t_ar, getString(R.string.c_ar), hasModel) { openAr() }
@@ -559,8 +571,8 @@ class MainActivity : AppCompatActivity() {
         add("settings", "app", R.drawable.ic_settings, R.string.t_settings, getString(R.string.c_settings)) { openSettings() }
         add("quality", "app", R.drawable.ic_display, R.string.t_quality, getString(R.string.c_quality)) { showQualityDialog() }
         if (!billing.adFree) {
-            add("noads", "app", R.drawable.ic_star, R.string.t_noads, billing.formattedPrice ?: getString(R.string.c_noads)) {
-                billing.buyAdFree(this)
+            add("noads", "app", R.drawable.ic_star, R.string.t_go_pro, billing.formattedPrice ?: getString(R.string.c_noads)) {
+                pro.showPaywall(null)
             }
         }
         add("about", "app", R.drawable.ic_info, R.string.t_about, getString(R.string.c_about)) { showAbout() }
@@ -2227,7 +2239,7 @@ class MainActivity : AppCompatActivity() {
             totalHoles = groups.sumOf { it.holes.size },
             onSelect = { selectHoleGroup(mesh, it) },
             onSaveCsv = { exportHolesCsv.launch(baseFileName() + "_delik_tablosu.csv") },
-            onAddToReport = { addHolesToReport(groups) },
+            onAddToReport = { pro.run("qc", getString(R.string.t_qc)) { addHolesToReport(groups) } },
         ).show()
     }
 

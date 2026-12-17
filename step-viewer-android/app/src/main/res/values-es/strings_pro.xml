@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pro_buy">Hazte Pro</string>
+    <string name="pro_not_now">Ahora no</string>
+    <string name="pro_trial_left">Prueba gratis usada: %1$s · quedan %2$d</string>
+    <string name="pro_trial_last">Última prueba gratis de %1$s usada</string>
+    <string name="pro_locked_feature">«%1$s» es una función Pro y se agotaron tus pruebas gratis.</string>
+    <string name="pro_benefits">Con Pro:\n• Plano técnico (PDF/DXF) y cara → DXF\n• Desarrollo de chapa\n• Informe de control de calidad\n• Cálculo de costes\n• Exportar STL/OBJ/GLB y lista de piezas (CSV)\n• Modelo desde foto\n• Sin anuncios</string>
+    <string name="pro_price_line">Pago único · %1$s · sin suscripción</string>
+    <string name="pro_price_line_noprice">Pago único · sin suscripción</string>
+    <string name="t_go_pro">Hazte Pro</string>
+    <string name="pro_active">Pro activo</string>
+    <string name="pro_active_sub">Todas las herramientas desbloqueadas. ¡Gracias!</string>
+    <string name="settings_pro_sub">Todas las herramientas + sin anuncios · %1$s</string>
+    <string name="settings_pro_sub_noprice">Todas las herramientas + sin anuncios · pago único</string>
+    <string name="billing_thanks">¡Gracias! Cepte CAD Pro está desbloqueado.</string>
+    <string name="billing_restored">Compra restaurada: Cepte CAD Pro está activo.</string>
+    <string name="billing_nothing_to_restore">No se encontró ninguna compra Pro en esta cuenta de Google.</string>
+    <string name="billing_pending">Pago pendiente. Pro se activará cuando se confirme.</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pro_buy">Pro holen</string>
+    <string name="pro_not_now">Nicht jetzt</string>
+    <string name="pro_trial_left">Gratis-Test genutzt: %1$s · noch %2$d</string>
+    <string name="pro_trial_last">Letzter Gratis-Test für %1$s genutzt</string>
+    <string name="pro_locked_feature">«%1$s» ist eine Pro-Funktion, deine Gratis-Tests sind aufgebraucht.</string>
+    <string name="pro_benefits">Mit Pro:\n• Technische Zeichnung (PDF/DXF) und Fläche → DXF\n• Blechabwicklung\n• Prüfbericht\n• Kostenrechnung\n• STL/OBJ/GLB-Export und Stückliste (CSV)\n• Modell aus Foto\n• Keine Werbung</string>
+    <string name="pro_price_line">Einmalkauf · %1$s · kein Abo</string>
+    <string name="pro_price_line_noprice">Einmalkauf · kein Abo</string>
+    <string name="t_go_pro">Pro holen</string>
+    <string name="pro_active">Pro aktiv</string>
+    <string name="pro_active_sub">Alle Werkzeuge freigeschaltet. Danke!</string>
+    <string name="settings_pro_sub">Alle Werkzeuge + werbefrei · %1$s</string>
+    <string name="settings_pro_sub_noprice">Alle Werkzeuge + werbefrei · einmalig</string>
+    <string name="billing_thanks">Danke! Cepte CAD Pro ist freigeschaltet.</string>
+    <string name="billing_restored">Kauf wiederhergestellt: Cepte CAD Pro ist aktiv.</string>
+    <string name="billing_nothing_to_restore">Für dieses Google-Konto wurde kein Pro-Kauf gefunden.</string>
+    <string name="billing_pending">Zahlung ausstehend. Pro wird nach Bestätigung freigeschaltet.</string>
+</resources>

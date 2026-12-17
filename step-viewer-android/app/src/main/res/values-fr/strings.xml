@@ -54,10 +54,6 @@
     <string name="menu_remove_ads">Supprimer les pubs</string>
     <string name="menu_remove_ads_price">Supprimer les pubs (%1$s)</string>
     <string name="menu_restore_purchase">Restaurer l’achat</string>
-    <string name="billing_thanks">Merci ! Les publicités ont été supprimées.</string>
-    <string name="billing_restored">Votre achat a été restauré et les publicités supprimées.</string>
-    <string name="billing_nothing_to_restore">Aucun achat sans publicité trouvé pour ce compte Google.</string>
-    <string name="billing_pending">Votre paiement est en attente. Les publicités disparaîtront une fois confirmé.</string>
     <string name="billing_unavailable">Google Play est injoignable pour le moment. Vérifiez la connexion Internet et réessayez.</string>
     <string name="billing_failed">L’achat n’a pas pu aboutir. Veuillez réessayer.</string>
     <string name="share_title">Partager l’image</string>
