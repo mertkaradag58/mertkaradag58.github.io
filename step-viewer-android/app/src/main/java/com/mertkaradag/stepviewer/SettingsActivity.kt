@@ -211,17 +211,16 @@ class SettingsActivity : AppCompatActivity() {
         section(R.string.settings_general)
         val adFree = intent.getBooleanExtra(EXTRA_AD_FREE, false)
         if (!adFree) {
-            val price = intent.getStringExtra(EXTRA_PRICE)
             actionRow(
-                R.drawable.ic_star, R.string.menu_remove_ads,
-                if (price != null) getString(R.string.settings_remove_ads_sub, price) else getString(R.string.settings_remove_ads_sub_noprice),
+                R.drawable.ic_star, R.string.pro_title,
+                getString(R.string.settings_pro_sub_noprice),
             ) { finishWith(ACTION_BUY) }
             actionRow(R.drawable.ic_restore, R.string.menu_restore_purchase, null) { finishWith(ACTION_RESTORE) }
             if (intent.getBooleanExtra(EXTRA_PRIVACY, false)) {
                 actionRow(R.drawable.ic_shield, R.string.menu_privacy, null) { finishWith(ACTION_PRIVACY) }
             }
         } else {
-            actionRow(R.drawable.ic_star, R.string.settings_ad_free, getString(R.string.settings_ad_free_sub), null)
+            actionRow(R.drawable.ic_star, R.string.pro_active, getString(R.string.pro_active_sub), null)
         }
         actionRow(R.drawable.ic_school, R.string.settings_tutorial, getString(R.string.settings_tutorial_sub)) {
             finishWith(ACTION_TUTORIAL)
@@ -404,7 +403,6 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_AD_FREE = "ad_free"
-        const val EXTRA_PRICE = "price"
         const val EXTRA_PRIVACY = "privacy"
         const val EXTRA_ACTION = "action"
         const val EXTRA_QUALITY_CHANGED = "quality_changed"

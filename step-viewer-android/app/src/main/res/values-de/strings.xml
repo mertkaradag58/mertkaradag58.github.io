@@ -54,10 +54,6 @@
     <string name="menu_remove_ads">Werbung entfernen</string>
     <string name="menu_remove_ads_price">Werbung entfernen (%1$s)</string>
     <string name="menu_restore_purchase">Kauf wiederherstellen</string>
-    <string name="billing_thanks">Vielen Dank! Die Werbung wurde entfernt.</string>
-    <string name="billing_restored">Ihr Kauf wurde wiederhergestellt, die Werbung wurde entfernt.</string>
-    <string name="billing_nothing_to_restore">Für dieses Google-Konto wurde kein werbefreier Kauf gefunden.</string>
-    <string name="billing_pending">Ihre Zahlung steht noch aus. Die Werbung verschwindet, sobald sie bestätigt ist.</string>
     <string name="billing_unavailable">Google Play ist gerade nicht erreichbar. Prüfen Sie die Internetverbindung und versuchen Sie es erneut.</string>
     <string name="billing_failed">Der Kauf konnte nicht abgeschlossen werden. Bitte erneut versuchen.</string>
     <string name="share_title">Bild teilen</string>

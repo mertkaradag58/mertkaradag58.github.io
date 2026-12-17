@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pro_badge">PRO</string>
+    <string name="pro_title">Cepte CAD Pro</string>
+    <string name="pro_action">Pro</string>
+    <string name="pro_buy">Go Pro</string>
+    <string name="pro_not_now">Not now</string>
+    <string name="pro_trial_left">Free trial used: %1$s · %2$d left</string>
+    <string name="pro_trial_last">Last free trial of %1$s used</string>
+    <string name="pro_locked_feature">«%1$s» is a Pro feature and your free trials are used up.</string>
+    <string name="pro_benefits">With Pro you get:\n• Technical drawing (PDF/DXF) and face → DXF\n• Sheet metal unfold\n• Quality control report\n• Cost calculation\n• STL/OBJ/GLB export and parts list (CSV)\n• Model from photo\n• No ads</string>
+    <string name="pro_price_line_noprice">One-time purchase · no subscription</string>
+    <string name="t_go_pro">Go Pro</string>
+    <string name="pro_active">Pro active</string>
+    <string name="pro_active_sub">All tools unlocked. Thank you!</string>
+    <string name="settings_pro_sub_noprice">All tools + no ads · one-time</string>
+    <string name="billing_thanks">Thank you! Cepte CAD Pro is unlocked: all tools, no ads.</string>
+    <string name="billing_restored">Your purchase was restored: Cepte CAD Pro is active.</string>
+    <string name="billing_nothing_to_restore">No Pro purchase was found for this Google account.</string>
+    <string name="billing_pending">Your payment is pending. Pro will unlock once it is confirmed.</string>
+</resources>

@@ -54,10 +54,6 @@
     <string name="menu_remove_ads">Remover anúncios</string>
     <string name="menu_remove_ads_price">Remover anúncios (%1$s)</string>
     <string name="menu_restore_purchase">Restaurar compra</string>
-    <string name="billing_thanks">Obrigado! Os anúncios foram removidos.</string>
-    <string name="billing_restored">Sua compra foi restaurada e os anúncios foram removidos.</string>
-    <string name="billing_nothing_to_restore">Nenhuma compra sem anúncios encontrada nesta conta Google.</string>
-    <string name="billing_pending">Seu pagamento está pendente. Os anúncios sairão quando for confirmado.</string>
     <string name="billing_unavailable">Não foi possível acessar o Google Play agora. Verifique a internet e tente novamente.</string>
     <string name="billing_failed">Não foi possível concluir a compra. Tente novamente.</string>
     <string name="share_title">Compartilhar imagem</string>
