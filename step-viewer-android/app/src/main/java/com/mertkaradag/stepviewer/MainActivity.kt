@@ -450,7 +450,6 @@ class MainActivity : AppCompatActivity() {
     private fun openSettings() {
         val i = Intent(this, SettingsActivity::class.java)
             .putExtra(SettingsActivity.EXTRA_AD_FREE, billing.adFree)
-            .putExtra(SettingsActivity.EXTRA_PRICE, billing.formattedPrice)
             .putExtra(SettingsActivity.EXTRA_PRIVACY, ads.privacyOptionsRequired)
         if (currentMesh != null) Session.camera = modelView.saveCameraState()
         settingsLauncher.launch(i)
@@ -571,8 +570,8 @@ class MainActivity : AppCompatActivity() {
         add("settings", "app", R.drawable.ic_settings, R.string.t_settings, getString(R.string.c_settings)) { openSettings() }
         add("quality", "app", R.drawable.ic_display, R.string.t_quality, getString(R.string.c_quality)) { showQualityDialog() }
         if (!billing.adFree) {
-            add("noads", "app", R.drawable.ic_star, R.string.t_go_pro, billing.formattedPrice ?: getString(R.string.c_noads)) {
-                pro.showPaywall(null)
+            add("noads", "app", R.drawable.ic_star, R.string.t_go_pro, getString(R.string.c_noads)) {
+                billing.buyAdFree(this)
             }
         }
         add("about", "app", R.drawable.ic_info, R.string.t_about, getString(R.string.c_about)) { showAbout() }

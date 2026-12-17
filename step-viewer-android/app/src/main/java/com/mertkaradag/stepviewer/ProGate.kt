@@ -50,24 +50,20 @@ class ProGate(private val activity: Activity, private val billing: Billing) {
         root.postDelayed({
             if (activity.isFinishing) return@postDelayed
             Snackbar.make(root, msg, Snackbar.LENGTH_LONG)
-                .setAction(R.string.pro_action) { showPaywall(null) }
+                .setAction(R.string.pro_action) { billing.buyAdFree(activity) }
                 .show()
         }, 400)
     }
 
     /** "Cepte CAD Pro" tanıtım ve satın alma penceresi. */
     fun showPaywall(featureTitle: String?) {
-        val price = billing.formattedPrice
         val sb = StringBuilder()
         if (featureTitle != null) {
             sb.append(activity.getString(R.string.pro_locked_feature, featureTitle)).append("\n\n")
         }
         sb.append(activity.getString(R.string.pro_benefits))
         sb.append("\n\n")
-        sb.append(
-            if (price != null) activity.getString(R.string.pro_price_line, price)
-            else activity.getString(R.string.pro_price_line_noprice),
-        )
+        sb.append(activity.getString(R.string.pro_price_line_noprice))
         MaterialAlertDialogBuilder(activity)
             .setIcon(R.drawable.ic_star)
             .setTitle(R.string.pro_title)

@@ -9,12 +9,10 @@
     <string name="pro_trial_last">%1$s için son ücretsiz deneme kullanıldı</string>
     <string name="pro_locked_feature">«%1$s» bir Pro özelliği ve ücretsiz deneme hakların bitti.</string>
     <string name="pro_benefits">Pro ile açılanlar:\n• Teknik resim (PDF/DXF) ve yüzey → DXF\n• Sac açınımı\n• Kalite kontrol raporu\n• Maliyet hesabı\n• STL/OBJ/GLB dışa aktarma ve parça listesi (CSV)\n• Fotoğraftan model\n• Reklamsız kullanım</string>
-    <string name="pro_price_line">Tek seferlik · %1$s · abonelik yok</string>
     <string name="pro_price_line_noprice">Tek seferlik satın alma · abonelik yok</string>
     <string name="t_go_pro">Pro\'ya geç</string>
     <string name="pro_active">Pro aktif</string>
     <string name="pro_active_sub">Tüm araçlar açık. Teşekkürler!</string>
-    <string name="settings_pro_sub">Tüm araçlar + reklamsız · %1$s</string>
     <string name="settings_pro_sub_noprice">Tüm araçlar + reklamsız · tek seferlik</string>
     <string name="billing_thanks">Teşekkürler! Cepte CAD Pro açıldı: tüm araçlar, reklamsız.</string>
     <string name="billing_restored">Satın alımın geri yüklendi: Cepte CAD Pro aktif.</string>

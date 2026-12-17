@@ -40,6 +40,9 @@ class Billing(
     private var productDetails: ProductDetails? = null
     private var manualRestore = false
 
+    /** Ürün bilgisi henüz gelmemişken "Pro'ya geç"e basıldıysa: gelince Play ekranı açılır. */
+    private var pendingBuy: java.lang.ref.WeakReference<Activity>? = null
+
     /** Önbellekteki durum: açılışta reklam kararını beklemeden vermek için. */
     var adFree: Boolean = prefs.getBoolean(KEY_AD_FREE, false)
         private set
@@ -54,6 +57,11 @@ class Billing(
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     queryProduct()
                     queryPurchases()
+                } else if (pendingBuy != null) {
+                    ui {
+                        pendingBuy = null
+                        onMessage(R.string.billing_unavailable)
+                    }
                 }
             }
 
@@ -77,9 +85,18 @@ class Billing(
             )
             .build()
         client.queryProductDetailsAsync(params) { result, details ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
-                val found = details.productDetailsList.firstOrNull { it.productId == PRODUCT_AD_FREE }
-                ui { productDetails = found }
+            val found = if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                details.productDetailsList.firstOrNull { it.productId == PRODUCT_AD_FREE }
+            } else {
+                null
+            }
+            ui {
+                if (found != null) productDetails = found
+                val act = pendingBuy?.get()
+                pendingBuy = null
+                if (act != null && !act.isFinishing) {
+                    if (found != null) launchBuy(act, found) else onMessage(R.string.billing_unavailable)
+                }
             }
         }
     }
@@ -119,14 +136,18 @@ class Billing(
         }
     }
 
-    /** Satın alma ekranını açar. */
+    /** Google Play satın alma ekranını açar; ürün bilgisi henüz yoksa önce yükler, sonra açar. */
     fun buyAdFree(activity: Activity) {
         val details = productDetails
         if (!client.isReady || details == null) {
-            onMessage(R.string.billing_unavailable)
+            pendingBuy = java.lang.ref.WeakReference(activity)
             if (!client.isReady) start() else queryProduct()
             return
         }
+        launchBuy(activity, details)
+    }
+
+    private fun launchBuy(activity: Activity, details: ProductDetails) {
         val params = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(
                 listOf(

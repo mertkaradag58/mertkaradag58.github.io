@@ -211,10 +211,9 @@ class SettingsActivity : AppCompatActivity() {
         section(R.string.settings_general)
         val adFree = intent.getBooleanExtra(EXTRA_AD_FREE, false)
         if (!adFree) {
-            val price = intent.getStringExtra(EXTRA_PRICE)
             actionRow(
                 R.drawable.ic_star, R.string.pro_title,
-                if (price != null) getString(R.string.settings_pro_sub, price) else getString(R.string.settings_pro_sub_noprice),
+                getString(R.string.settings_pro_sub_noprice),
             ) { finishWith(ACTION_BUY) }
             actionRow(R.drawable.ic_restore, R.string.menu_restore_purchase, null) { finishWith(ACTION_RESTORE) }
             if (intent.getBooleanExtra(EXTRA_PRIVACY, false)) {
@@ -404,7 +403,6 @@ class SettingsActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_AD_FREE = "ad_free"
-        const val EXTRA_PRICE = "price"
         const val EXTRA_PRIVACY = "privacy"
         const val EXTRA_ACTION = "action"
         const val EXTRA_QUALITY_CHANGED = "quality_changed"

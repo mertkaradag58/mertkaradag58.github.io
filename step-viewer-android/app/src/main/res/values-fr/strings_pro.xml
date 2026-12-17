@@ -6,12 +6,10 @@
     <string name="pro_trial_last">Dernier essai gratuit de %1$s utilisé</string>
     <string name="pro_locked_feature">«%1$s» est une fonction Pro et vos essais gratuits sont épuisés.</string>
     <string name="pro_benefits">Avec Pro :\n• Mise en plan (PDF/DXF) et face → DXF\n• Dépliage de tôle\n• Rapport de contrôle qualité\n• Calcul de coût\n• Export STL/OBJ/GLB et nomenclature (CSV)\n• Modèle depuis une photo\n• Sans publicité</string>
-    <string name="pro_price_line">Achat unique · %1$s · sans abonnement</string>
     <string name="pro_price_line_noprice">Achat unique · sans abonnement</string>
     <string name="t_go_pro">Passer à Pro</string>
     <string name="pro_active">Pro actif</string>
     <string name="pro_active_sub">Tous les outils débloqués. Merci !</string>
-    <string name="settings_pro_sub">Tous les outils + sans pub · %1$s</string>
     <string name="settings_pro_sub_noprice">Tous les outils + sans pub · achat unique</string>
     <string name="billing_thanks">Merci ! Cepte CAD Pro est débloqué.</string>
     <string name="billing_restored">Achat restauré : Cepte CAD Pro est actif.</string>

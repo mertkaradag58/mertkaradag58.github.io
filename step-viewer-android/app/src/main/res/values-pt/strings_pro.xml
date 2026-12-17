@@ -6,12 +6,10 @@
     <string name="pro_trial_last">Último teste grátis de %1$s usado</string>
     <string name="pro_locked_feature">«%1$s» é um recurso Pro e seus testes grátis acabaram.</string>
     <string name="pro_benefits">Com o Pro:\n• Desenho técnico (PDF/DXF) e face → DXF\n• Planificação de chapa\n• Relatório de controle de qualidade\n• Cálculo de custo\n• Exportar STL/OBJ/GLB e lista de peças (CSV)\n• Modelo a partir de foto\n• Sem anúncios</string>
-    <string name="pro_price_line">Compra única · %1$s · sem assinatura</string>
     <string name="pro_price_line_noprice">Compra única · sem assinatura</string>
     <string name="t_go_pro">Seja Pro</string>
     <string name="pro_active">Pro ativo</string>
     <string name="pro_active_sub">Todas as ferramentas liberadas. Obrigado!</string>
-    <string name="settings_pro_sub">Todas as ferramentas + sem anúncios · %1$s</string>
     <string name="settings_pro_sub_noprice">Todas as ferramentas + sem anúncios · compra única</string>
     <string name="billing_thanks">Obrigado! O Cepte CAD Pro foi liberado.</string>
     <string name="billing_restored">Compra restaurada: Cepte CAD Pro está ativo.</string>
