@@ -45,6 +45,7 @@ add_library(stepviewer SHARED
   hole_finder.cpp
   dxf_export.cpp
   drawing_views.cpp
+  drawing_sheet.cpp
   photo_cad.cpp
   photo_cad_jni.cpp
   sheet_unfold.cpp)

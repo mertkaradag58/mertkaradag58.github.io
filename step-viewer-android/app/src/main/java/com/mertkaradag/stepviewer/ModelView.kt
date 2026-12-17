@@ -33,6 +33,10 @@ class ModelView @JvmOverloads constructor(
     val camera = Camera()
     private val renderer = ModelRenderer(camera) { requestRender() }
 
+    init {
+        renderer.setDensity(resources.displayMetrics.density)
+    }
+
     /** Sürükleme olmadan yapılan tek dokunuş (piksel koordinatları). */
     var onTap: ((x: Float, y: Float) -> Unit)? = null
 
@@ -364,7 +368,18 @@ class ModelView @JvmOverloads constructor(
     private class MultisampleConfigChooser : EGLConfigChooser {
         override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
             val es3Bit = 0x40 // EGL_OPENGL_ES3_BIT_KHR
+            // Önce stencil (dolu kesit kapağı için) ile denenir, olmazsa stencil'siz.
             val attempts = listOf(
+                intArrayOf(
+                    EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 24, EGL10.EGL_STENCIL_SIZE, 8, EGL10.EGL_RENDERABLE_TYPE, es3Bit,
+                    EGL10.EGL_SAMPLE_BUFFERS, 1, EGL10.EGL_SAMPLES, 4, EGL10.EGL_NONE,
+                ),
+                intArrayOf(
+                    EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
+                    EGL10.EGL_DEPTH_SIZE, 24, EGL10.EGL_STENCIL_SIZE, 8, EGL10.EGL_RENDERABLE_TYPE, es3Bit,
+                    EGL10.EGL_NONE,
+                ),
                 intArrayOf(
                     EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8,
                     EGL10.EGL_DEPTH_SIZE, 24, EGL10.EGL_RENDERABLE_TYPE, es3Bit,

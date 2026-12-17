@@ -67,6 +67,25 @@ class ModelRenderer(
     private var loupeSize = 0
     private var loupeCallback: ((Bitmap?) -> Unit)? = null
 
+    // Dolu kesit (kapak): parça başına üçgen aralığı, sınır kutusu ve renk
+    private var capProgram = 0
+    private var capVbo = 0
+    private var hasStencil = false
+    private var stencilBits = 0
+    private var partTriStart = IntArray(0)
+    private var partTriEnd = IntArray(0)
+    private var partBox = FloatArray(0)      // parça başına minX, minY, minZ, maxX, maxY, maxZ
+    private var partRgb = FloatArray(0)      // parça başına r, g, b
+    private var capPartOn = BooleanArray(0)  // opak çizilen parçalar
+    private var capPartColor = arrayOfNulls<FloatArray>(0) // renk verilmiş parçalar
+    private var capVisDirty = true
+    private var capQuads = FloatArray(0)
+    private var density = 1f
+    private var uCapMvp = 0
+    private var uCapColor = 0
+    private var uCapHatchColor = 0
+    private var uCapHatch = 0
+
     private var bgProgram = 0
     private var meshProgram = 0
     private var lineProgram = 0
@@ -128,6 +147,7 @@ class ModelRenderer(
         pmiDirty = true
         pmiVisible = false
         pmiHighlight = IntArray(0)
+        capVisDirty = true
     }
 
     fun setPmi(segments: FloatArray?) {
@@ -160,6 +180,11 @@ class ModelRenderer(
         visibleTriRanges = triRanges
         visibleSegRanges = segRanges
         styleGroups = groups
+        capVisDirty = true
+    }
+
+    fun setDensity(d: Float) {
+        density = d
     }
 
     fun setPalette(p: Palette) {
@@ -215,8 +240,21 @@ class ModelRenderer(
         uLineClipOn = GLES30.glGetUniformLocation(lineProgram, "uClipOn")
         uLineExplode = GLES30.glGetUniformLocation(lineProgram, "uExplode")
 
-        val ids = IntArray(9)
-        GLES30.glGenBuffers(9, ids, 0)
+        capProgram = buildProgram(CAP_VS, CAP_FS)
+        uCapMvp = GLES30.glGetUniformLocation(capProgram, "uMvp")
+        uCapColor = GLES30.glGetUniformLocation(capProgram, "uColor")
+        uCapHatchColor = GLES30.glGetUniformLocation(capProgram, "uHatchColor")
+        uCapHatch = GLES30.glGetUniformLocation(capProgram, "uHatch")
+        val bits = IntArray(1)
+        GLES30.glGetIntegerv(GLES30.GL_STENCIL_BITS, bits, 0)
+        val linked = IntArray(1)
+        GLES30.glGetProgramiv(capProgram, GLES30.GL_LINK_STATUS, linked, 0)
+        stencilBits = bits[0]
+        hasStencil = bits[0] > 0 && linked[0] != 0
+        Log.i(TAG, "Kesit kapağı: stencil bitleri = ${bits[0]}")
+
+        val ids = IntArray(10)
+        GLES30.glGenBuffers(10, ids, 0)
         vbo = ids[0]
         ibo = ids[1]
         edgeVbo = ids[2]
@@ -226,6 +264,7 @@ class ModelRenderer(
         explodeEdgeVbo = ids[6]
         pmiVbo = ids[7]
         pointsVbo = ids[8]
+        capVbo = ids[9]
 
         // Yeni bağlam: GPU tamponları boş, her şeyi tekrar yükle.
         meshDirty = true
@@ -269,7 +308,7 @@ class ModelRenderer(
 
         val moving = camera.update()
 
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
+        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT or GLES30.GL_STENCIL_BUFFER_BIT)
         drawBackground()
 
         if (indexCount > 0) {
@@ -287,14 +326,17 @@ class ModelRenderer(
                     GLES30.glColorMask(false, false, false, false)
                     drawFaces(clip)
                     GLES30.glColorMask(true, true, true, true)
+                    drawCaps(clip)
                     drawEdges(clip)
                 }
                 DisplayMode.SHADED -> {
                     drawFaces(clip)
+                    drawCaps(clip)
                     drawTransparent(clip)
                 }
                 DisplayMode.SHADED_EDGES -> {
                     drawFaces(clip)
+                    drawCaps(clip)
                     drawEdges(clip)
                     drawTransparent(clip)
                 }
@@ -474,6 +516,251 @@ class ModelRenderer(
         GLES30.glUniform1f(uAlpha, 1f)
         GLES30.glDepthMask(true)
         GLES30.glDisable(GLES30.GL_BLEND)
+    }
+
+    // -----------------------------------------------------------------------
+    // Dolu kesit: kesilen parçaların içi, kesit düzleminde kapakla doldurulur.
+    // Yöntem (stencil eşliği): parçanın kesilmiş yüzeyleri derinlik testi olmadan stencil'e
+    // INVERT ile çizilir; bakış ışını düzlemi parçanın içinde kesiyorsa tek sayıda yüzey
+    // geçer, stencil != 0 kalır. Sonra düzlem üzerinde bir dörtgen yalnızca bu piksellerde
+    // (derinlik testi açık) çizilir.
+    // -----------------------------------------------------------------------
+
+    private fun computePartData(m: StepMesh) {
+        val triCount = m.indices.size / 3
+        val n = maxOf(1, m.partCount)
+        val start = IntArray(n)
+        val end = IntArray(n)
+        if (m.partCount <= 0) {
+            end[0] = triCount
+        } else {
+            for (p in 0 until n) {
+                start[p] = m.faceOffsets.getOrElse(m.partFaceOffsets[p]) { triCount }.coerceIn(0, triCount)
+                end[p] = m.faceOffsets.getOrElse(m.partFaceOffsets[p + 1]) { triCount }.coerceIn(start[p], triCount)
+            }
+        }
+        val box = FloatArray(n * 6)
+        val rgb = FloatArray(n * 3)
+        val fpv = StepMesh.FLOATS_PER_VERTEX
+        val v = m.vertices
+        for (p in 0 until n) {
+            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var z0 = Float.MAX_VALUE
+            var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE; var z1 = -Float.MAX_VALUE
+            for (k in start[p] * 3 until end[p] * 3) {
+                val o = m.indices[k] * fpv
+                val x = v[o]; val y = v[o + 1]; val z = v[o + 2]
+                if (x < x0) x0 = x
+                if (x > x1) x1 = x
+                if (y < y0) y0 = y
+                if (y > y1) y1 = y
+                if (z < z0) z0 = z
+                if (z > z1) z1 = z
+            }
+            box[p * 6] = x0; box[p * 6 + 1] = y0; box[p * 6 + 2] = z0
+            box[p * 6 + 3] = x1; box[p * 6 + 4] = y1; box[p * 6 + 5] = z1
+            if (end[p] > start[p]) {
+                val o = m.indices[start[p] * 3] * fpv
+                rgb[p * 3] = v[o + 6]; rgb[p * 3 + 1] = v[o + 7]; rgb[p * 3 + 2] = v[o + 8]
+            }
+        }
+        partTriStart = start
+        partTriEnd = end
+        partBox = box
+        partRgb = rgb
+        capVisDirty = true
+    }
+
+    /** Hangi parçalar opak çiziliyor (kapak alır) ve renk verilmiş olanların rengi. */
+    private fun updateCapVisibility() {
+        val n = partTriStart.size
+        val on = BooleanArray(n)
+        val colors = arrayOfNulls<FloatArray>(n)
+        val tri = visibleTriRanges
+        if (tri == null) {
+            on.fill(true)
+        } else {
+            markParts(tri, on, colors, null)
+        }
+        for (g in styleGroups) {
+            if (g.alpha < 0.999f) continue
+            markParts(g.ranges, on, colors, g.color)
+        }
+        capPartOn = on
+        capPartColor = colors
+        capVisDirty = false
+    }
+
+    private fun markParts(ranges: IntArray, on: BooleanArray, colors: Array<FloatArray?>, color: FloatArray?) {
+        val starts = partTriStart
+        var i = 0
+        while (i + 1 < ranges.size) {
+            val rs = ranges[i]
+            val re = rs + ranges[i + 1]
+            // İlk parça: başlangıcı >= rs olan
+            var lo = 0
+            var hi = starts.size
+            while (lo < hi) {
+                val mid = (lo + hi) ushr 1
+                if (starts[mid] < rs) lo = mid + 1 else hi = mid
+            }
+            var p = lo
+            while (p < starts.size && starts[p] < re) {
+                on[p] = true
+                colors[p] = color
+                p++
+            }
+            i += 2
+        }
+    }
+
+    private fun drawCaps(clip: FloatArray?) {
+        if (clip == null || !hasStencil || indexCount == 0 || partTriStart.isEmpty()) return
+        if (capVisDirty) updateCapVisibility()
+        var nx = clip[0]; var ny = clip[1]; var nz = clip[2]
+        val len = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz)
+        if (len < 1e-9f) return
+        nx /= len; ny /= len; nz /= len
+        val d = clip[3] / len
+        // Düzlem üzerinde iki dik yön
+        var ax = 0f; var ay = 0f; var az = 0f
+        when {
+            kotlin.math.abs(nx) <= kotlin.math.abs(ny) && kotlin.math.abs(nx) <= kotlin.math.abs(nz) -> ax = 1f
+            kotlin.math.abs(ny) <= kotlin.math.abs(nz) -> ay = 1f
+            else -> az = 1f
+        }
+        var ux = ny * az - nz * ay; var uy = nz * ax - nx * az; var uz = nx * ay - ny * ax
+        val ul = kotlin.math.sqrt(ux * ux + uy * uy + uz * uz)
+        ux /= ul; uy /= ul; uz /= ul
+        val vx = ny * uz - nz * uy; val vy = nz * ux - nx * uz; val vz = nx * uy - ny * ux
+
+        // Düzlemi kesen parçalar ve kapak dörtgenleri
+        val n = partTriStart.size
+        val explode = if (hasExplodeData && explodeFactor != 0f) explodeVertexDirs else null
+        val cut = IntArray(n)
+        var cutCount = 0
+        if (capQuads.size < n * 18) capQuads = FloatArray(n * 18)
+        val q = capQuads
+        val box = partBox
+        for (p in 0 until n) {
+            if (!capPartOn.getOrElse(p) { false } || partTriEnd[p] <= partTriStart[p]) continue
+            var cx = (box[p * 6] + box[p * 6 + 3]) * 0.5f
+            var cy = (box[p * 6 + 1] + box[p * 6 + 4]) * 0.5f
+            var cz = (box[p * 6 + 2] + box[p * 6 + 5]) * 0.5f
+            val hx = box[p * 6 + 3] - box[p * 6]
+            val hy = box[p * 6 + 4] - box[p * 6 + 1]
+            val hz = box[p * 6 + 5] - box[p * 6 + 2]
+            val r = 0.5f * kotlin.math.sqrt(hx * hx + hy * hy + hz * hz) * 1.02f + 1e-4f
+            if (explode != null) {
+                val vi = (mesh?.indices?.getOrNull(partTriStart[p] * 3) ?: 0) * 3
+                if (vi + 2 < explode.size) {
+                    cx += explode[vi] * explodeFactor
+                    cy += explode[vi + 1] * explodeFactor
+                    cz += explode[vi + 2] * explodeFactor
+                }
+            }
+            val dist = nx * cx + ny * cy + nz * cz + d
+            if (kotlin.math.abs(dist) > r) continue
+            val px = cx - nx * dist; val py = cy - ny * dist; val pz = cz - nz * dist
+            val o = cutCount * 18
+            fun corner(k: Int, su: Float, sv: Float) {
+                q[o + k * 3] = px + (ux * su + vx * sv) * r
+                q[o + k * 3 + 1] = py + (uy * su + vy * sv) * r
+                q[o + k * 3 + 2] = pz + (uz * su + vz * sv) * r
+            }
+            corner(0, -1f, -1f); corner(1, 1f, -1f); corner(2, 1f, 1f)
+            corner(3, -1f, -1f); corner(4, 1f, 1f); corner(5, -1f, 1f)
+            cut[cutCount++] = p
+        }
+        if (cutCount == 0) return
+        // Çok parçalı büyük montajlarda kare hızını korumak için üst sınır
+        val count = minOf(cutCount, MAX_CAP_PARTS)
+        upload(capVbo, q.copyOf(count * 18))
+
+        val hidden = displayMode == DisplayMode.HIDDEN_LINE
+        val pal = palette
+        val edge = pal?.edge ?: floatArrayOf(0.12f, 0.15f, 0.21f)
+        val dark = pal?.light == false
+        val spacing = 9f * density
+
+        GLES30.glEnable(GLES30.GL_STENCIL_TEST)
+        GLES30.glStencilMask(0xFF)
+        GLES30.glClearStencil(0)
+        GLES30.glEnable(GLES30.GL_POLYGON_OFFSET_FILL)
+        GLES30.glPolygonOffset(1f, 1f)
+        // Parçalar stencil bitlerine dağıtılır: her grupta tek temizleme, bit başına bir parça.
+        val bitsPerGroup = stencilBits.coerceIn(1, 8)
+        var g0 = 0
+        while (g0 < count) {
+            val g1 = minOf(count, g0 + bitsPerGroup)
+            // 1) Eşlik: her parçanın kesilmiş yüzeyleri kendi bitini çevirir
+            GLES30.glStencilMask(0xFF)
+            GLES30.glClear(GLES30.GL_STENCIL_BUFFER_BIT)
+            GLES30.glColorMask(false, false, false, false)
+            GLES30.glDepthMask(false)
+            GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+            GLES30.glStencilFunc(GLES30.GL_ALWAYS, 0, 0xFF)
+            GLES30.glStencilOp(GLES30.GL_KEEP, GLES30.GL_KEEP, GLES30.GL_INVERT)
+            GLES30.glUseProgram(meshProgram)
+            GLES30.glUniformMatrix4fv(uMvp, 1, false, mvp, 0)
+            GLES30.glUniformMatrix4fv(uModelView, 1, false, modelView, 0)
+            GLES30.glUniform4f(uOverride, 0f, 0f, 0f, 0f)
+            GLES30.glUniform1f(uAlpha, 1f)
+            setMeshClip(clip)
+            bindMeshAttributes()
+            for (i in g0 until g1) {
+                val p = cut[i]
+                GLES30.glStencilMask(1 shl (i - g0))
+                val s = partTriStart[p]
+                GLES30.glDrawElements(GLES30.GL_TRIANGLES, (partTriEnd[p] - s) * 3, GLES30.GL_UNSIGNED_INT, s * 3 * 4)
+            }
+            unbindMeshAttributes()
+
+            // 2) Kapaklar: düzlem dörtgeni, yalnızca parçanın biti 1 olan yerde
+            GLES30.glStencilMask(0)
+            GLES30.glColorMask(true, true, true, true)
+            GLES30.glDepthMask(true)
+            GLES30.glEnable(GLES30.GL_DEPTH_TEST)
+            GLES30.glStencilOp(GLES30.GL_KEEP, GLES30.GL_KEEP, GLES30.GL_KEEP)
+            GLES30.glUseProgram(capProgram)
+            GLES30.glUniformMatrix4fv(uCapMvp, 1, false, mvp, 0)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, capVbo)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0)
+            for (i in g0 until g1) {
+                val p = cut[i]
+                GLES30.glStencilFunc(GLES30.GL_NOTEQUAL, 0, 1 shl (i - g0))
+                if (hidden) {
+                    val bg = if (dark) 0.10f else 0.98f
+                    GLES30.glUniform3f(uCapColor, bg, bg, bg)
+                    GLES30.glUniform3f(uCapHatchColor, edge[0], edge[1], edge[2])
+                } else {
+                    // Parça rengi kesit turuncusuna karıştırılır: komşu parçalar ayırt edilebilsin
+                    val base = capPartColor.getOrNull(p)
+                    val br = base?.get(0) ?: partRgb[p * 3]
+                    val bgc = base?.get(1) ?: partRgb[p * 3 + 1]
+                    val bb = base?.get(2) ?: partRgb[p * 3 + 2]
+                    val r = br * 0.40f + CAP_R * 0.60f
+                    val g = bgc * 0.40f + CAP_G * 0.60f
+                    val b = bb * 0.40f + CAP_B * 0.60f
+                    GLES30.glUniform3f(uCapColor, r, g, b)
+                    GLES30.glUniform3f(uCapHatchColor, r * 0.55f, g * 0.55f, b * 0.55f)
+                }
+                // Taramalar: komşu parçalarda yön ve aralık değişir (teknik resim kuralı)
+                val dir = if (i % 2 == 0) 1f else -1f
+                val sp = if ((i / 2) % 2 == 0) spacing else spacing * 1.4f
+                GLES30.glUniform3f(uCapHatch, sp, dir, 1.3f * density)
+                GLES30.glDrawArrays(GLES30.GL_TRIANGLES, i * 6, 6)
+            }
+            GLES30.glDisableVertexAttribArray(0)
+            g0 = g1
+        }
+        GLES30.glStencilMask(0xFF)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glDisable(GLES30.GL_POLYGON_OFFSET_FILL)
+        GLES30.glDisable(GLES30.GL_STENCIL_TEST)
+        GLES30.glColorMask(true, true, true, true)
+        GLES30.glDepthMask(true)
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
     }
 
     private fun drawEdges(clip: FloatArray?) {
@@ -688,6 +975,7 @@ class ModelRenderer(
 
             edgeVertexCount = upload(edgeVbo, m.edges)
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+            computePartData(m)
         } catch (e: OutOfMemoryError) {
             Log.e(TAG, "GPU'ya yükleme için bellek yetersiz", e)
             indexCount = 0
@@ -834,6 +1122,34 @@ void main() {
     vec3 c = base * (0.26 + diffuse) + vec3(spec + rim);
     c = clamp((c - 0.5) * uContrast + 0.5, 0.0, 1.0);
     fragColor = vec4(c, uAlpha);
+}
+"""
+
+        private const val MAX_CAP_PARTS = 400
+        private const val CAP_R = 0.95f
+        private const val CAP_G = 0.48f
+        private const val CAP_B = 0.16f
+
+        private const val CAP_VS = """#version 300 es
+layout(location = 0) in vec3 aPos;
+uniform mat4 uMvp;
+void main() {
+    gl_Position = uMvp * vec4(aPos, 1.0);
+}
+"""
+
+        private const val CAP_FS = """#version 300 es
+precision highp float;
+uniform vec3 uColor;
+uniform vec3 uHatchColor;
+uniform vec3 uHatch; // aralık (px), yön (+1 / -1), çizgi kalınlığı (px)
+out vec4 fragColor;
+void main() {
+    float s = (gl_FragCoord.x + uHatch.y * gl_FragCoord.y) * 0.70710678;
+    float m = mod(s, uHatch.x);
+    float dist = min(m, uHatch.x - m);
+    float line = 1.0 - smoothstep(uHatch.z * 0.5, uHatch.z * 0.5 + 1.0, dist);
+    fragColor = vec4(mix(uColor, uHatchColor, line), 1.0);
 }
 """
 
