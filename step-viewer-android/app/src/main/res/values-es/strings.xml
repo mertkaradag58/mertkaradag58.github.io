@@ -14,7 +14,7 @@
     <string name="views">Vistas</string>
     <string name="more">Más</string>
     <string name="empty_title">Abrir un archivo CAD</string>
-    <string name="empty_subtitle">CAD: STEP, IGES, BREP\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nTambién dentro de ZIP · sin internet</string>
+    <string name="empty_subtitle">CAD: STEP, IGES, BREP, DXF\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nTambién dentro de ZIP · sin internet</string>
     <string name="empty_open">Elegir archivo</string>
     <string name="recent_files">Archivos recientes</string>
     <string name="gesture_hint">Un dedo gira · dos dedos zoom y desplazar · doble toque: girar alrededor del punto · pulsación larga: elegir pieza</string>
@@ -29,7 +29,7 @@
     <string name="error_unknown">Se produjo un error desconocido.</string>
     <string name="error_read_format">No se pudo leer el archivo %1$s (no válido o dañado).</string>
     <string name="error_transfer_format">No se pudieron convertir los datos %1$s.</string>
-    <string name="error_unsupported">Formato no compatible. Compatibles: STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Archivos de SketchUp (.skp): expórtelos antes como DAE u OBJ.</string>
+    <string name="error_unsupported">Formato no compatible. Compatibles: STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Archivos de SketchUp (.skp): expórtelos antes como DAE u OBJ.</string>
     <string name="error_no_geometry">El archivo no contiene geometría visualizable.</string>
     <string name="view_iso">Isométrica</string>
     <string name="view_front">Frontal</string>

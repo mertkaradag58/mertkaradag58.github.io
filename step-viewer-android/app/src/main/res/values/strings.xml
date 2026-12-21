@@ -20,7 +20,7 @@
 
     <!-- Boş ekran -->
     <string name="empty_title">Open a CAD file</string>
-    <string name="empty_subtitle">CAD: STEP, IGES, BREP\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nAlso inside ZIP files · no internet needed</string>
+    <string name="empty_subtitle">CAD: STEP, IGES, BREP, DXF\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nAlso inside ZIP files · no internet needed</string>
     <string name="empty_open">Choose file</string>
     <string name="recent_files">Recent files</string>
     <string name="gesture_hint">One finger rotates · two fingers zoom and pan · double tap: rotate around that point · long press: select part</string>
@@ -39,7 +39,7 @@
     <string name="error_unknown">An unknown error occurred.</string>
     <string name="error_read_format">Could not read the %1$s file (invalid or corrupt file).</string>
     <string name="error_transfer_format">Could not convert the %1$s data.</string>
-    <string name="error_unsupported">Unsupported file format. Supported: STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. SketchUp (.skp) files: export as DAE or OBJ first.</string>
+    <string name="error_unsupported">Unsupported file format. Supported: STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. SketchUp (.skp) files: export as DAE or OBJ first.</string>
     <string name="error_no_geometry">The file contains no displayable geometry.</string>
 
     <!-- Görünümler -->

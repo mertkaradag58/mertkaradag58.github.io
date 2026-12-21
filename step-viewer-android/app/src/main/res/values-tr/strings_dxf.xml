@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dxf_back">Geri</string>
+    <string name="dxfv_info">Çizim bilgisi</string>
+    <string name="dxf_fit">Sığdır</string>
+    <string name="dxf_layers">Katmanlar</string>
+    <string name="dxf_measure">Ölç</string>
+    <string name="dxf_background">Arka plan</string>
+    <string name="dxf_share">Paylaş</string>
+    <string name="dxf_loading">DXF çizimi okunuyor…</string>
+    <string name="dxf_truncated">Çizim çok büyük; bir kısmı gösterilemiyor.</string>
+    <string name="dxf_paper_space">Model alanı boş olduğu için kâğıt alanı (pafta) gösteriliyor.</string>
+    <string name="dxf_err_binary">İkili (binary) DXF henüz desteklenmiyor. Çizimi ASCII DXF olarak kaydedip tekrar deneyin.</string>
+    <string name="dxf_err_empty">Bu DXF dosyasında çizilebilir bir öğe bulunamadı.</string>
+    <string name="dxf_err_memory">Bu çizimi açmak için bellek yetmedi.</string>
+    <string name="dxf_err_read">DXF dosyası okunamadı. Dosya bozuk ya da desteklenmeyen bir biçimde olabilir.</string>
+    <string name="dxf_measure_hint">İlk noktaya dokunun (uç ve merkez noktalarına yakalar)</string>
+    <string name="dxf_measure_second">İkinci noktaya dokunun</string>
+    <string name="dxf_measure_result">Mesafe %1$s\nΔX %2$s · ΔY %3$s · Açı %4$s</string>
+    <string name="dxf_layers_title">Katmanlar (%1$d)</string>
+    <string name="dxf_layers_all">Tümünü aç / kapat</string>
+    <string name="dxf_info_version">Sürüm: %1$s</string>
+    <string name="dxf_info_units">Birim: %1$s</string>
+    <string name="dxf_info_size">Boyut: %1$s × %2$s</string>
+    <string name="dxf_info_entities">Öğe sayısı: %1$d</string>
+    <string name="dxf_info_layers">Katman sayısı: %1$d</string>
+    <string name="dxf_info_skipped">Gösterilmeyenler: %1$s</string>
+    <string name="dxf_unit_in">inç</string>
+    <string name="dxf_unit_ft">fit</string>
+    <string name="dxf_unit_none">belirtilmemiş</string>
+</resources>

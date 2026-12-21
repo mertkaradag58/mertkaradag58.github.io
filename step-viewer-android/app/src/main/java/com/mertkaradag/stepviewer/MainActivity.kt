@@ -990,6 +990,10 @@ class MainActivity : AppCompatActivity() {
      * [title] ekranda görünen ad, [recentName] son açılanlar listesindeki ad.
      */
     private fun meshFile(token: Int, uri: Uri, title: String, recentName: String, file: File) {
+        if (CadFiles.isDrawing(file.name)) {
+            openDrawingFile(token, uri, title, recentName, file)
+            return
+        }
         val quality = meshQuality
         val started = SystemClock.elapsedRealtime()
         var fellBack = false
@@ -1036,6 +1040,31 @@ class MainActivity : AppCompatActivity() {
                 showRecentFiles()
                 showError(localizedError(e.message))
             }
+        }
+    }
+
+    /**
+     * 2D çizim (DXF): ayrı görüntüleyici ekranında açılır. Dosya kendi adına taşınır ki sonraki
+     * model yüklemesi önbelleği temizlediğinde görüntüleyicinin dosyası silinmesin.
+     */
+    private fun openDrawingFile(token: Int, uri: Uri, title: String, recentName: String, file: File) {
+        val target = File(cacheDir, "dxf_view.dxf")
+        val moved = try {
+            target.delete()
+            if (file.renameTo(target)) target else file.copyTo(target, overwrite = true)
+        } catch (e: Exception) {
+            runOnUiThread { failLoad(token, e.message) }
+            return
+        }
+        runOnUiThread {
+            if (isDestroyed || token != loadToken) return@runOnUiThread
+            loading = false
+            stopProgress()
+            val persisted = hasPersistedPermission(uri)
+            if (persisted) recentFiles.add(uri, recentName)
+            showRecentFiles()
+            com.mertkaradag.stepviewer.dxf.DxfActivity.start(this, moved, title, if (persisted) uri else null)
+            adAfterShare = true
         }
     }
 

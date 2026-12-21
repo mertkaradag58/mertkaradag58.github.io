@@ -14,7 +14,7 @@
     <string name="views">Ansichten</string>
     <string name="more">Mehr</string>
     <string name="empty_title">CAD-Datei öffnen</string>
-    <string name="empty_subtitle">CAD: STEP, IGES, BREP\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nAuch aus ZIP-Dateien · kein Internet nötig</string>
+    <string name="empty_subtitle">CAD: STEP, IGES, BREP, DXF\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nAuch aus ZIP-Dateien · kein Internet nötig</string>
     <string name="empty_open">Datei wählen</string>
     <string name="recent_files">Zuletzt geöffnet</string>
     <string name="gesture_hint">Ein Finger dreht · zwei Finger zoomen und verschieben · Doppeltippen: um den Punkt drehen · lange drücken: Teil wählen</string>
@@ -29,7 +29,7 @@
     <string name="error_unknown">Ein unbekannter Fehler ist aufgetreten.</string>
     <string name="error_read_format">Die %1$s-Datei konnte nicht gelesen werden (ungültig oder beschädigt).</string>
     <string name="error_transfer_format">Die %1$s-Daten konnten nicht umgewandelt werden.</string>
-    <string name="error_unsupported">Nicht unterstütztes Dateiformat. Unterstützt: STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. SketchUp-Dateien (.skp) zuerst als DAE oder OBJ exportieren.</string>
+    <string name="error_unsupported">Nicht unterstütztes Dateiformat. Unterstützt: STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. SketchUp-Dateien (.skp) zuerst als DAE oder OBJ exportieren.</string>
     <string name="error_no_geometry">Die Datei enthält keine darstellbare Geometrie.</string>
     <string name="view_iso">Isometrisch</string>
     <string name="view_front">Vorne</string>

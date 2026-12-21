@@ -14,7 +14,7 @@
     <string name="views">Vistas</string>
     <string name="more">Mais</string>
     <string name="empty_title">Abrir um arquivo CAD</string>
-    <string name="empty_subtitle">CAD: STEP, IGES, BREP\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nTambém dentro de ZIP · sem internet</string>
+    <string name="empty_subtitle">CAD: STEP, IGES, BREP, DXF\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nTambém dentro de ZIP · sem internet</string>
     <string name="empty_open">Escolher arquivo</string>
     <string name="recent_files">Arquivos recentes</string>
     <string name="gesture_hint">Um dedo gira · dois dedos zoom e mover · toque duplo: girar em volta do ponto · toque longo: escolher peça</string>
@@ -29,7 +29,7 @@
     <string name="error_unknown">Ocorreu um erro desconhecido.</string>
     <string name="error_read_format">Não foi possível ler o arquivo %1$s (inválido ou corrompido).</string>
     <string name="error_transfer_format">Não foi possível converter os dados %1$s.</string>
-    <string name="error_unsupported">Formato não suportado. Suportados: STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Arquivos do SketchUp (.skp): exporte antes como DAE ou OBJ.</string>
+    <string name="error_unsupported">Formato não suportado. Suportados: STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Arquivos do SketchUp (.skp): exporte antes como DAE ou OBJ.</string>
     <string name="error_no_geometry">O arquivo não contém geometria exibível.</string>
     <string name="view_iso">Isométrica</string>
     <string name="view_front">Frente</string>
