@@ -18,13 +18,18 @@ object CadFiles {
         "obj", "stl", "gltf", "glb", "dae", "3ds", "fbx", "ply", "3mf", "amf", "off",
     )
 
+    /** 2D çizimler (ayrı görüntüleyicide açılır). */
+    val DRAWING_EXTENSIONS = setOf("dxf")
+
+    fun isDrawing(name: String) = extension(name) in DRAWING_EXTENSIONS
+
     fun extension(name: String): String = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
 
     fun isModel(name: String) = extension(name) in MODEL_EXTENSIONS
 
     fun isZip(name: String) = extension(name) == "zip"
 
-    fun isSupported(name: String) = isModel(name) || isZip(name)
+    fun isSupported(name: String) = isModel(name) || isDrawing(name) || isZip(name)
 
     // -----------------------------------------------------------------------
     // ZIP
@@ -37,7 +42,7 @@ object CadFiles {
     fun zipModels(zip: File): List<ZipEntryInfo> = ZipFile(zip).use { z ->
         z.entries().asSequence()
             .filter { !it.isDirectory && !it.name.startsWith("__MACOSX/") && !it.name.substringAfterLast('/').startsWith("._") }
-            .filter { isModel(it.name) }
+            .filter { isModel(it.name) || isDrawing(it.name) }
             .map { ZipEntryInfo(it.name, it.size) }
             .toList()
     }

@@ -19,7 +19,7 @@
 
     <!-- Boş ekran -->
     <string name="empty_title">Bir CAD dosyası açın</string>
-    <string name="empty_subtitle">CAD: STEP, IGES, BREP\n3B: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nZIP içinden de açılır · internet gerekmez</string>
+    <string name="empty_subtitle">CAD: STEP, IGES, BREP, DXF\n3B: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nZIP içinden de açılır · internet gerekmez</string>
     <string name="empty_open">Dosya seç</string>
     <string name="recent_files">Son açılanlar</string>
     <string name="gesture_hint">Tek parmak döndür · iki parmak yakınlaştır ve kaydır · çift dokun: o noktanın etrafında döndür · uzun bas: parça seç</string>
@@ -38,7 +38,7 @@
     <string name="error_unknown">Bilinmeyen bir hata oluştu.</string>
     <string name="error_read_format">%1$s dosyası okunamadı (geçersiz veya bozuk dosya).</string>
     <string name="error_transfer_format">%1$s verisi aktarılamadı.</string>
-    <string name="error_unsupported">Desteklenmeyen dosya biçimi. Desteklenenler: STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. SketchUp (.skp) dosyalarını önce DAE veya OBJ olarak dışa aktarın.</string>
+    <string name="error_unsupported">Desteklenmeyen dosya biçimi. Desteklenenler: STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. SketchUp (.skp) dosyalarını önce DAE veya OBJ olarak dışa aktarın.</string>
     <string name="error_no_geometry">Dosyada görüntülenebilir geometri yok.</string>
 
     <!-- Görünümler -->

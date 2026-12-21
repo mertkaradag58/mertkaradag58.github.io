@@ -92,6 +92,11 @@
                 <data android:mimeType="model/3mf" />
                 <data android:mimeType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml" />
                 <data android:mimeType="application/x-amf" />
+                <data android:mimeType="image/vnd.dxf" />
+                <data android:mimeType="image/x-dxf" />
+                <data android:mimeType="application/dxf" />
+                <data android:mimeType="application/x-dxf" />
+                <data android:mimeType="drawing/x-dxf" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />
             </intent-filter>
@@ -149,10 +154,20 @@
                 <data android:pathPattern=".*\\.AMF" />
                 <data android:pathPattern=".*\\.off" />
                 <data android:pathPattern=".*\\.OFF" />
+                <data android:pathPattern=".*\\.dxf" />
+                <data android:pathPattern=".*\\.DXF" />
+                <data android:pathPattern=".*\\..*\\.dxf" />
                 <data android:pathPattern=".*\\.zip" />
                 <data android:pathPattern=".*\\.ZIP" />
             </intent-filter>
         </activity>
+
+        <!-- 2D DXF çizim görüntüleyici -->
+        <activity
+            android:name=".dxf.DxfActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="false"
+            android:theme="@style/Theme.StepViewer" />
 
         <activity
             android:name=".SettingsActivity"

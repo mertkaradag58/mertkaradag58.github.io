@@ -14,7 +14,7 @@
     <string name="views">Виды</string>
     <string name="more">Ещё</string>
     <string name="empty_title">Откройте CAD-файл</string>
-    <string name="empty_subtitle">CAD: STEP, IGES, BREP\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nТакже из ZIP · без интернета</string>
+    <string name="empty_subtitle">CAD: STEP, IGES, BREP, DXF\n3D: OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nТакже из ZIP · без интернета</string>
     <string name="empty_open">Выбрать файл</string>
     <string name="recent_files">Недавние файлы</string>
     <string name="gesture_hint">Один палец вращает · два пальца масштаб и сдвиг · двойное касание: вращение вокруг точки · долгое нажатие: выбор детали</string>
@@ -29,7 +29,7 @@
     <string name="error_unknown">Произошла неизвестная ошибка.</string>
     <string name="error_read_format">Не удалось прочитать файл %1$s (неверный или повреждённый).</string>
     <string name="error_transfer_format">Не удалось преобразовать данные %1$s.</string>
-    <string name="error_unsupported">Формат не поддерживается. Поддерживаются: STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Файлы SketchUp (.skp) сначала экспортируйте в DAE или OBJ.</string>
+    <string name="error_unsupported">Формат не поддерживается. Поддерживаются: STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Файлы SketchUp (.skp) сначала экспортируйте в DAE или OBJ.</string>
     <string name="error_no_geometry">В файле нет геометрии для отображения.</string>
     <string name="view_iso">Изометрия</string>
     <string name="view_front">Спереди</string>

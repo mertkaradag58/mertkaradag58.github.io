@@ -14,7 +14,7 @@
     <string name="views">Vues</string>
     <string name="more">Plus</string>
     <string name="empty_title">Ouvrir un fichier CAO</string>
-    <string name="empty_subtitle">CAO : STEP, IGES, BREP\n3D : OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nAussi dans les ZIP · sans internet</string>
+    <string name="empty_subtitle">CAO : STEP, IGES, BREP, DXF\n3D : OBJ, STL, 3MF, AMF, OFF, glTF/GLB, DAE (SketchUp), 3DS, FBX, PLY\nAussi dans les ZIP · sans internet</string>
     <string name="empty_open">Choisir un fichier</string>
     <string name="recent_files">Fichiers récents</string>
     <string name="gesture_hint">Un doigt fait pivoter · deux doigts zoom et déplacement · double toucher : tourner autour du point · appui long : choisir la pièce</string>
@@ -29,7 +29,7 @@
     <string name="error_unknown">Une erreur inconnue s’est produite.</string>
     <string name="error_read_format">Impossible de lire le fichier %1$s (invalide ou endommagé).</string>
     <string name="error_transfer_format">Impossible de convertir les données %1$s.</string>
-    <string name="error_unsupported">Format non pris en charge. Formats pris en charge : STEP, IGES, BREP, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Fichiers SketchUp (.skp) : exportez-les d’abord en DAE ou OBJ.</string>
+    <string name="error_unsupported">Format non pris en charge. Formats pris en charge : STEP, IGES, BREP, DXF, OBJ, STL, glTF/GLB, DAE, 3DS, FBX, PLY. Fichiers SketchUp (.skp) : exportez-les d’abord en DAE ou OBJ.</string>
     <string name="error_no_geometry">Le fichier ne contient aucune géométrie affichable.</string>
     <string name="view_iso">Isométrique</string>
     <string name="view_front">Face</string>

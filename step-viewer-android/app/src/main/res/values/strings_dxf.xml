@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DXF görüntüleyici -->
+    <string name="dxf_back">Back</string>
+    <string name="dxf_info">Drawing info</string>
+    <string name="dxf_fit">Fit</string>
+    <string name="dxf_layers">Layers</string>
+    <string name="dxf_measure">Measure</string>
+    <string name="dxf_background">Background</string>
+    <string name="dxf_share">Share</string>
+    <string name="dxf_loading">Reading DXF drawing…</string>
+    <string name="dxf_truncated">The drawing is very large; part of it is not shown.</string>
+    <string name="dxf_paper_space">Model space is empty, so the paper space (layout) is shown.</string>
+    <string name="dxf_err_binary">Binary DXF files are not supported yet. Save the drawing as ASCII DXF and try again.</string>
+    <string name="dxf_err_empty">No drawable geometry was found in this DXF file.</string>
+    <string name="dxf_err_memory">Not enough memory to open this drawing.</string>
+    <string name="dxf_err_read">The DXF file could not be read. It may be damaged or in an unsupported format.</string>
+    <string name="dxf_measure_hint">Tap the first point (snaps to end and center points)</string>
+    <string name="dxf_measure_second">Tap the second point</string>
+    <string name="dxf_measure_result">Distance %1$s\nΔX %2$s · ΔY %3$s · Angle %4$s</string>
+    <string name="dxf_layers_title">Layers (%1$d)</string>
+    <string name="dxf_layers_all">All on / off</string>
+    <string name="dxf_info_version">Version: %1$s</string>
+    <string name="dxf_info_units">Units: %1$s</string>
+    <string name="dxf_info_size">Size: %1$s × %2$s</string>
+    <string name="dxf_info_entities">Entities: %1$d</string>
+    <string name="dxf_info_layers">Layers: %1$d</string>
+    <string name="dxf_info_skipped">Not shown: %1$s</string>
+    <string name="dxf_unit_in">inch</string>
+    <string name="dxf_unit_ft">foot</string>
+    <string name="dxf_unit_none">not specified</string>
+</resources>
