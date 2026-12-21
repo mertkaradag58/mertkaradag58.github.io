@@ -2,7 +2,7 @@
 <resources>
     <!-- DXF görüntüleyici -->
     <string name="dxf_back">Back</string>
-    <string name="dxf_info">Drawing info</string>
+    <string name="dxfv_info">Drawing info</string>
     <string name="dxf_fit">Fit</string>
     <string name="dxf_layers">Layers</string>
     <string name="dxf_measure">Measure</string>

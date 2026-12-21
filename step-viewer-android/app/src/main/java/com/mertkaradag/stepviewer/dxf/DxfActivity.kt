@@ -92,7 +92,7 @@ class DxfActivity : AppCompatActivity() {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.MIDDLE
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(iconButton(R.drawable.ic_info, getString(R.string.dxf_info)) { showInfo() })
+        top.addView(iconButton(R.drawable.ic_info, getString(R.string.dxfv_info)) { showInfo() })
         root.addView(top, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
 
         // Ölçüm sonucu

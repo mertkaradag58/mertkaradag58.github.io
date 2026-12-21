@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dxf_back">Geri</string>
-    <string name="dxf_info">Çizim bilgisi</string>
+    <string name="dxfv_info">Çizim bilgisi</string>
     <string name="dxf_fit">Sığdır</string>
     <string name="dxf_layers">Katmanlar</string>
     <string name="dxf_measure">Ölç</string>
