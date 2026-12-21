@@ -382,8 +382,10 @@ class DxfActivity : AppCompatActivity() {
                 setTextColor(ContextCompat.getColor(context, R.color.text))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
                 maxLines = 1
+                gravity = Gravity.CENTER
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
                 setPadding(0, (3 * dp).toInt(), 0, 0)
-            })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             setOnClickListener { onClick() }
         }
     }
