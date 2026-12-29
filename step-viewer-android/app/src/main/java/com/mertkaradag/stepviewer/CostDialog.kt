@@ -50,6 +50,8 @@ class CostDialog(
         val volumeMm3: Double, // katı yoksa NaN
         val areaMm2: Double,
         var holes: Int,
+        /** Parçanın içinden çıktığı en küçük yuvarlak çubuk: çap, boy (mm). */
+        val round: DoubleArray,
     )
 
     private var data: List<PartData>? = null
@@ -57,11 +59,7 @@ class CostDialog(
     // Girdiler
     private val materialNames = context.resources.getStringArray(R.array.material_names)
     private val densities = context.resources.getStringArray(R.array.material_densities).map { it.toDouble() }
-    private val currencyCode: String = try {
-        Currency.getInstance(Locale.getDefault()).currencyCode
-    } catch (_: Exception) {
-        "USD"
-    }
+    private val currencyCode: String = currencyOf()
     private val useTry = currencyCode == "TRY"
     private val defaultPrices = if (useTry) PRICES_TRY else PRICES_USD
     private var materialIndex = prefs.getInt("material", 0).coerceIn(0, materialNames.size - 1)
@@ -237,12 +235,12 @@ class CostDialog(
             // Çok parçalı büyük montaj: tek bir gövde gibi hesapla (hızlı yol).
             val b = boundsOf(parts.asList())
             val p = try { StepNative.massProps(parts) } catch (_: Throwable) { null }
-            out += PartData(sortedDims(b), solidVolume(p), p?.get(1) ?: 0.0, 0)
+            out += PartData(sortedDims(b), solidVolume(p), p?.get(1) ?: 0.0, 0, roundStock(parts.asList(), b))
         } else {
             for (part in parts) {
                 val b = boundsOf(listOf(part))
                 val p = try { StepNative.massProps(intArrayOf(part)) } catch (_: Throwable) { null }
-                out += PartData(sortedDims(b), solidVolume(p), p?.get(1) ?: 0.0, 0)
+                out += PartData(sortedDims(b), solidVolume(p), p?.get(1) ?: 0.0, 0, roundStock(listOf(part), b))
             }
         }
         val holes = if (mesh.isMeshFormat) null else try { loadHoles() } catch (_: Throwable) { null }
@@ -284,6 +282,26 @@ class CostDialog(
         return b
     }
 
+    /**
+     * Yuvarlak çubuk: üç eksenin her biri için kutu ortasından en uzak köşe ölçülür, en az malzeme
+     * isteyen eksen seçilir. (Kutunun köşegeni alınırsa yuvarlak parça 1,4 kat kalın çubuk ister.)
+     */
+    private fun roundStock(list: List<Int>, b: FloatArray): DoubleArray {
+        val c = DoubleArray(3) { (b[it] + b[it + 3]) / 2.0 }
+        val far = DoubleArray(3)
+        val v = mesh.vertices
+        val k = StepMesh.FLOATS_PER_VERTEX
+        for (p in list) for (t in mesh.partTriangleRange(p)) for (i in 0 until 3) {
+            val o = mesh.indices[t * 3 + i] * k
+            val x = v[o] - c[0]; val y = v[o + 1] - c[1]; val z = v[o + 2] - c[2]
+            far[0] = max(far[0], y * y + z * z)
+            far[1] = max(far[1], x * x + z * z)
+            far[2] = max(far[2], x * x + y * y)
+        }
+        val best = (0..2).minByOrNull { far[it] * (b[it + 3] - b[it]) } ?: 0
+        return doubleArrayOf(2 * sqrt(far[best]), (b[best + 3] - b[best]).toDouble())
+    }
+
     private fun num(e: TextInputEditText, fallback: Double = 0.0): Double =
         e.text?.toString()?.trim()?.replace(',', '.')?.toDoubleOrNull() ?: fallback
 
@@ -313,7 +331,7 @@ class CostDialog(
         var estMin = 0.0
         val mrr = MRR[materialIndex.coerceIn(0, MRR.size - 1)] * 1000.0 // mm³/dk
         for (d in list) {
-            val sv = stockVolume(d.dims, allowance)
+            val sv = stockVolume(d, allowance)
             val pv = if (d.volumeMm3.isNaN()) {
                 missingSolid++
                 0.0
@@ -365,7 +383,7 @@ class CostDialog(
             context.getString(R.string.cost_stock_net_info)
         } else {
             val lines = mutableListOf<String>()
-            if (list.size == 1) lines += stockDimsText(list[0].dims, allowance)
+            if (list.size == 1) lines += stockDimsText(list[0], allowance)
             lines += context.getString(R.string.cost_stock_mass, kg(stockKg))
             if (stockKg > 0.0 && missingSolid < list.size) {
                 lines += context.getString(R.string.cost_scrap, kg(scrapKg), fmt(scrapKg / stockKg * 100.0, 0))
@@ -409,28 +427,30 @@ class CostDialog(
         }
     }
 
-    private fun stockVolume(d: DoubleArray, allowance: Double): Double {
+    private fun stockVolume(p: PartData, allowance: Double): Double {
         val a = 2.0 * allowance
+        val d = p.dims
         return when (stockMode) {
             STOCK_ROUND -> {
-                val dia = roundUp(sqrt(d[0] * d[0] + d[1] * d[1]) + a)
-                Math.PI * dia * dia / 4.0 * (d[2] + a)
+                val dia = roundUp(p.round[0] + a)
+                Math.PI * dia * dia / 4.0 * (p.round[1] + a)
             }
             else -> (d[0] + a) * (d[1] + a) * (d[2] + a)
         }
     }
 
-    private fun stockDimsText(d: DoubleArray, allowance: Double): String {
+    private fun stockDimsText(p: PartData, allowance: Double): String {
         val a = 2.0 * allowance
+        val d = p.dims
         return if (stockMode == STOCK_ROUND) {
-            context.getString(R.string.cost_stock_round_dims, fmt(roundUp(sqrt(d[0] * d[0] + d[1] * d[1]) + a), 0), fmt(d[2] + a, 1))
+            context.getString(R.string.cost_stock_round_dims, fmt(roundUp(p.round[0] + a), 0), fmt(p.round[1] + a, 1))
         } else {
             context.getString(R.string.cost_stock_block_dims, fmt(d[2] + a, 1), fmt(d[1] + a, 1), fmt(d[0] + a, 1))
         }
     }
 
     /** Çubuk çapını bir üst 1 mm'ye (20 mm'den büyükse 5 mm'ye) yuvarlar. */
-    private fun roundUp(dia: Double): Double = if (dia <= 20.0) ceil(dia) else ceil(dia / 5.0) * 5.0
+    private fun roundUp(dia: Double): Double = (dia - 0.02).let { if (it <= 20.0) ceil(it) else ceil(it / 5.0) * 5.0 }
 
     private fun refreshModeViews() {
         densityLayout.visibility = if (densities[materialIndex] <= 0.0) View.VISIBLE else View.GONE
@@ -545,6 +565,17 @@ class CostDialog(
     }
 
     companion object {
+        /** Uygulama dili ülkesiz seçilmiş olabilir ("tr"): önce telefonun ülkesine, yoksa dile bakılır. */
+        private fun currencyOf(): String {
+            val system = android.content.res.Resources.getSystem().configuration.locales
+            val all = listOf(Locale.getDefault()) + (0 until system.size()).map { system[it] }
+            for (l in all) if (l.country.length == 2) try {
+                Currency.getInstance(l)?.let { return it.currencyCode }
+            } catch (_: Exception) {
+            }
+            return when (Locale.getDefault().language) { "tr" -> "TRY"; "de", "fr", "es" -> "EUR"; "ru" -> "RUB"; "pt" -> "BRL"; else -> "USD" }
+        }
+
         private const val PREFS = "cost"
         const val STOCK_BLOCK = 0
         const val STOCK_ROUND = 1

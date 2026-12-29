@@ -13,7 +13,6 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
-import java.util.Locale
 
 /**
  * Montaj ağacı: parçaları göster/gizle, yalnız birini göster, ada göre ara.
@@ -33,7 +32,6 @@ class PartsSheet(
 ) {
     private val dialog = BottomSheetDialog(context)
     private val adapter = Adapter()
-    private val locale = Locale.getDefault()
 
     private val allNodes: List<StepMesh.TreeNode> = mesh.tree
     private var nodes: List<StepMesh.TreeNode> = allNodes
@@ -56,9 +54,9 @@ class PartsSheet(
         list.adapter = adapter
 
         view.findViewById<TextInputEditText>(R.id.parts_search).doAfterTextChanged { text ->
-            val q = text?.toString()?.trim()?.lowercase(locale).orEmpty()
+            val q = searchFold(text?.toString().orEmpty().trim())
             filtering = q.isNotEmpty()
-            nodes = if (!filtering) allNodes else allNodes.filter { displayName(it).lowercase(locale).contains(q) }
+            nodes = if (!filtering) allNodes else allNodes.filter { searchFold(displayName(it)).contains(q) }
             empty.visibility = if (nodes.isEmpty()) View.VISIBLE else View.GONE
             adapter.notifyDataSetChanged()
         }

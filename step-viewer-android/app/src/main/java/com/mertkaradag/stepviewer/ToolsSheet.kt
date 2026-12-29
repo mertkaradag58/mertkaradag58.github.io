@@ -27,7 +27,6 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView
 import com.google.android.material.tabs.TabLayout
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -222,6 +221,8 @@ class ToolsSheet(
                 old.alpha = 1f
             }
             .start()
+        // Hızla geri dönülürse sayfanın eski kapanış hareketi onu yeniden gizlemesin
+        new.animate().cancel()
         new.visibility = View.VISIBLE
         new.alpha = 1f
         new.translationX = dir * 48 * d
@@ -435,9 +436,6 @@ class ToolsSheet(
     // Arama
     // -----------------------------------------------------------------------
 
-    private fun normalize(s: String) = s.lowercase(Locale.getDefault())
-        .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
-
     private fun runSearch(q: String) {
         if (q.isEmpty()) {
             searchResults.visibility = View.GONE
@@ -447,9 +445,9 @@ class ToolsSheet(
             recentRow.visibility = if ((recentRow as ViewGroup).childCount > 0) View.VISIBLE else View.GONE
             return
         }
-        val nq = normalize(q)
+        val nq = searchFold(q)
         val hits = tools.filter { t ->
-            normalize(t.title + " " + (t.caption ?: "") + " " + t.keywords).contains(nq)
+            searchFold(t.title + " " + (t.caption ?: "") + " " + t.keywords).contains(nq)
         }
         tabs.visibility = View.GONE
         pageFrame.visibility = View.GONE

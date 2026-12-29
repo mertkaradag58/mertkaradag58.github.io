@@ -3,7 +3,10 @@ package com.mertkaradag.stepviewer
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.text.InputType
 import android.view.Gravity
@@ -12,6 +15,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -244,7 +248,7 @@ class NotesController(
         else activity.getString(R.string.note_title, index + 1)
         val builder = MaterialAlertDialogBuilder(activity)
             .setTitle(title)
-            .setView(box)
+            .setView(ScrollView(activity).apply { addView(box) })
             .setPositiveButton(R.string.note_save) { _, _ ->
                 note.text = input.text.toString().trim()
                 val old = note.photo
@@ -254,8 +258,9 @@ class NotesController(
                 save()
                 Toast.makeText(activity, R.string.note_saved, Toast.LENGTH_SHORT).show()
             }
-            .setNegativeButton(R.string.cancel) { _, _ ->
-                // Kaydedilmeyen yeni fotoğrafı temizle
+            .setNegativeButton(R.string.cancel) { d, _ -> d.cancel() }
+            .setOnCancelListener {
+                // Kaydedilmeyen yeni fotoğrafı temizle (İptal ya da geri tuşu)
                 val p = editorPhoto
                 if (p != null && p != note.photo) File(dir, p).delete()
             }
@@ -263,6 +268,8 @@ class NotesController(
             builder.setNeutralButton(R.string.note_delete) { _, _ -> delete(note) }
         }
         val dialog: AlertDialog = builder.create()
+        // Dışına yanlışlıkla dokununca yazılan not kaybolmasın
+        dialog.setCanceledOnTouchOutside(false)
         dialog.setOnDismissListener {
             editorImage = null
             editorRemove = null
@@ -295,7 +302,16 @@ class NotesController(
         BitmapFactory.decodeFile(f.absolutePath, o)
         var sample = 1
         while (o.outWidth / sample > maxSide || o.outHeight / sample > maxSide) sample *= 2
-        BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        val raw = BitmapFactory.decodeFile(f.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        // Telefon fotoğrafın yönünü ayrı yazar: uygulanmazsa dik çekilen foto yan görünür
+        val turn = when (ExifInterface(f.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (raw == null || turn == 0f) raw
+        else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(turn) }, true)
     } catch (_: Throwable) {
         null
     }

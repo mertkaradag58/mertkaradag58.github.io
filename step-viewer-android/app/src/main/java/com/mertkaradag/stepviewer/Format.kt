@@ -74,3 +74,11 @@ object Units {
     fun localize(text: String): String =
         if (isMetricMm) text else text.replace(mmRegex, label).replace(mmRuRegex, labelRu)
 }
+
+/**
+ * Arama için sadeleştirilmiş metin: büyük/küçük harf, Türkçe harf ve aksan farkı kaldırılır
+ * ("MİL", "mil", "MIL" ve "Gövde", "govde" birbirini bulur).
+ */
+fun searchFold(s: String): String =
+    java.text.Normalizer.normalize(s.lowercase(java.util.Locale.ROOT).replace('ı', 'i'), java.text.Normalizer.Form.NFD)
+        .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }

@@ -164,7 +164,7 @@ object SheetMetal {
             setPadding(0, dp(6), 0, 0)
         })
         var dialog: androidx.appcompat.app.AlertDialog? = null
-        val chips = ChipGroup(context).apply { isSingleSelection = true }
+        val chips = ChipGroup(context).apply { isSingleSelection = true; isSelectionRequired = true }
         for (k in K_FACTORS) {
             chips.addView(Chip(context).apply {
                 text = fmt(k, 2)

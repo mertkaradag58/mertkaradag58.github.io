@@ -288,9 +288,7 @@ class HomeScreen(
     /** Yalnız listeleri yeniden çizer (klasör önbelleği korunur). */
     fun redrawLists() = renderLists()
 
-    /** Türkçede "MIL" küçültülünce "mıl" olur: aramada iki küçültme de denenir. */
-    private fun matches(name: String) = query.isEmpty() ||
-        listOf(Locale.getDefault(), Locale.ROOT).any { name.lowercase(it).contains(query.lowercase(it)) }
+    private fun matches(name: String) = query.isEmpty() || searchFold(name).contains(searchFold(query))
 
     private fun renderLists() {
         listArea.removeAllViews()

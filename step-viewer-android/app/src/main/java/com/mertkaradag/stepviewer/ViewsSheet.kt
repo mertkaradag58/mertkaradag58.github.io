@@ -194,7 +194,7 @@ class ViewsSheet(
     }
 
     private fun header(res: Int) = TextView(context).apply {
-        text = context.getString(res).uppercase()
+        text = context.getString(res).uppercase(java.util.Locale.getDefault())
         textSize = 12f
         letterSpacing = 0.08f
         setTypeface(typeface, Typeface.BOLD)

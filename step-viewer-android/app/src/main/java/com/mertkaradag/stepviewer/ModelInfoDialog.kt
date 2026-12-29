@@ -48,7 +48,8 @@ class ModelInfoDialog(
             context.getString(R.string.info_scope_visible, visibleParts.size, mesh.partCount)
         }
 
-        val b = mesh.bbox
+        // Gizlenen parçalar varsa boyut da (hacim gibi) yalnız görünenlerden hesaplanır
+        val b = if (allVisible || part >= 0 || visibleParts.isEmpty()) mesh.bbox else partBounds(visibleParts)
         // OBJ, STL, 3DS ve PLY dosyalarında birim yoktur (glTF/DAE/FBX'te birim mm'ye çevrilir).
         val unitless = mesh.format == StepMesh.FORMAT_OBJ || mesh.format == StepMesh.FORMAT_STL ||
             mesh.format == StepMesh.FORMAT_3DS || mesh.format == StepMesh.FORMAT_PLY ||
@@ -60,7 +61,7 @@ class ModelInfoDialog(
             if (unitless) context.getString(R.string.info_mesh_units) else null,
         ).joinToString("\n")
         if (part >= 0) {
-            val pb = partBounds(part)
+            val pb = partBounds(listOf(part))
             val faces = mesh.partFaceOffsets[part + 1] - mesh.partFaceOffsets[part]
             val tris = mesh.partTriangleRange(part).let { it.last - it.first + 1 }
             general.text = listOf(
@@ -130,12 +131,12 @@ class ModelInfoDialog(
         }
     }
 
-    /** Parçanın üçgen köşelerinden eksen hizalı sınır kutusu. */
-    private fun partBounds(p: Int): FloatArray {
+    /** Parçaların üçgen köşelerinden eksen hizalı sınır kutusu. */
+    private fun partBounds(list: List<Int>): FloatArray {
         val b = floatArrayOf(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE)
         val v = mesh.vertices
         val k = StepMesh.FLOATS_PER_VERTEX
-        for (t in mesh.partTriangleRange(p)) {
+        for (p in list) for (t in mesh.partTriangleRange(p)) {
             for (c in 0 until 3) {
                 val o = mesh.indices[t * 3 + c] * k
                 for (a in 0 until 3) {

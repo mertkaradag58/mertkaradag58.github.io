@@ -227,22 +227,26 @@ class MainActivity : AppCompatActivity() {
 
     private val settingsLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val data = result.data ?: return@registerForActivityResult
-            when (data.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
+            when (result.data?.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
                 SettingsActivity.ACTION_BUY -> billing.buyAdFree(this)
                 SettingsActivity.ACTION_RESTORE -> billing.restore()
                 SettingsActivity.ACTION_PRIVACY -> ads.showPrivacyOptions()
                 SettingsActivity.ACTION_TUTORIAL -> Onboarding(this) {}.show()
                 SettingsActivity.ACTION_ABOUT -> showAbout()
             }
-            if (data.getBooleanExtra(SettingsActivity.EXTRA_QUALITY_CHANGED, false)) {
+            // Ağ kalitesi değiştiyse açık model yeni kaliteyle yeniden okunur
+            if (settingsQuality >= 0 && settingsQuality != Prefs.meshQuality) {
                 val uri = currentUri
                 if (uri != null && currentMesh != null) {
                     Toast.makeText(this, R.string.quality_reload, Toast.LENGTH_SHORT).show()
                     loadModel(uri, persist = false)
                 }
             }
+            settingsQuality = -1
         }
+
+    /** Ayarlar açılırken geçerli olan ağ kalitesi. */
+    private var settingsQuality = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -457,6 +461,7 @@ class MainActivity : AppCompatActivity() {
             .putExtra(SettingsActivity.EXTRA_AD_FREE, billing.adFree)
             .putExtra(SettingsActivity.EXTRA_PRIVACY, ads.privacyOptionsRequired)
         if (currentMesh != null) Session.camera = modelView.saveCameraState()
+        settingsQuality = Prefs.meshQuality
         settingsLauncher.launch(i)
     }
 
