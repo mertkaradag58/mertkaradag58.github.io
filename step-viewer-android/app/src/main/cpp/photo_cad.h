@@ -63,6 +63,27 @@ PhotoCadResult BuildPhotoSolid(PhotoCadMode mode, const Sketch& a, const Sketch&
                                const Sketch& c = Sketch(), int flags = 0,
                                const std::vector<HoleFeature>& features = {});
 
+// Çok fotoğraflı parça. Görünüş düzlemleri (u sağ, v yukarı): 0 üst u=X v=Y; 1 ön u=X v=Z;
+// 2 sol yan u=D-Y v=Z. Taslaklar parça ölçüsünde, (0, 0) sol alt köşede (kaydırılmaz).
+struct ViewBlock {
+  int view = 0;
+  double u0 = 0, v0 = 0, u1 = 0, v1 = 0;  // görünüş düzleminde
+  double h0 = 0, h1 = 0;                  // o görünüşün derinliğinde, arkadan öne
+  int state = 0;                          // 0 köşeli, 1 silindirik, 2 yok
+};
+struct ViewsInput {
+  Sketch view[3];                   // ilk döngü dış kontur, diğerleri delik (yoksa boş)
+  std::vector<HoleFeature> features[3];
+  bool back[3] = {false, false, false};  // delikler karşı yüzden açılıyor
+  double size[3] = {0, 0, 0};       // X, Y, Z
+  std::vector<ViewBlock> blocks;
+  double hullVolume = 0;            // beklenen hacim (delik ve bloklar hariç); 0: denetleme
+  // Döner parça: eksen X, yarım profil x, r, bulge ... (artan x). view[0] uçtan görünüş
+  // (merkezi D/2, D/2; back: sol uçtan), view[1] yandan görünüş (yalnız enine delikler için).
+  std::vector<double> profile;
+};
+PhotoCadResult BuildViewsSolid(const ViewsInput& in, const std::string& outPath, const std::string& name);
+
 // Lazer / su jeti kesim için 1:1 DXF (R12, mm). Katmanlar: KESIM (boydan boya konturlar),
 // ISARET (kör delik, havşa, diş ve cep çizgileri).
 bool WriteSketchDxf(const Sketch& s, const std::vector<HoleFeature>& features, const std::string& path);

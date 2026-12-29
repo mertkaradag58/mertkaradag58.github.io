@@ -141,6 +141,12 @@ struct FitResult {
 };
 FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt);
 
+// Noktalara (x, y ...) dayanıklı daire. coverage: çevrenin görülen oranı, gap: en büyük boşluk (0..1).
+struct CircleFit {
+  double cx = 0, cy = 0, r = 0, rms = 0, p90 = 0, coverage = 0, gap = 1;
+};
+bool FitCirclePoints(const std::vector<double>& pts, const std::vector<double>& weight, double sigma, CircleFit& out);
+
 // L uzunluğundaki bir ölçünün tahmini hatası (%90, mm). coinDistance: para ile parça ortası
 // arasındaki uzaklık (mm); calibrated: ölçek bir kumpas ölçüsünden geliyor.
 double EstimateError(const Pose& pose, double L, double coinDistance, double thickness, double noise,

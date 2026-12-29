@@ -1134,6 +1134,58 @@ double DominantAngle(const std::vector<double>& p0) {
 
 }  // namespace
 
+// Seçilen bölgenin bir kısmı gölge mi? Öyleyse parçayı gölgeden ayıran yeni eşik, değilse 0.
+template <class Model>
+double ShadowThreshold(const Plane* ch, const std::vector<int>& lab, int pick, int w, int h, const Model& model) {
+  std::vector<double> hist(100, 0);
+  std::vector<float> ratio((size_t)w * h, -1);
+  double bgSum = 0, n = 0;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      if (lab[(size_t)y * w + x] != pick) continue;
+      const double b = std::max(1.0, model(0, x, y)), r = ch[0].at(x, y) / b;
+      ratio[(size_t)y * w + x] = (float)r;
+      hist[(int)Clamp(r * 100, 0, 99)] += 1;
+      bgSum += b;
+      n += 1;
+    }
+  if (n < 200 || bgSum / n < 70) return 0;  // koyu zeminde gölge seçilmez
+  double sum = 0, wb = 0, sb = 0, best = -1, m1 = 0, m2 = 0, f = 0, var = 0;
+  for (int i = 0; i < 100; ++i) sum += i * hist[i];
+  for (int i = 0; i < 100; ++i) var += hist[i] * Sq(i - sum / n);
+  for (int i = 0; i < 99; ++i) {
+    wb += hist[i];
+    sb += i * hist[i];
+    if (wb < 1 || n - wb < 1) continue;
+    const double a = sb / wb, b = (sum - sb) / (n - wb), v = wb * (n - wb) / n * Sq(a - b);
+    if (v > best) best = v, m1 = a / 100, m2 = b / 100, f = wb / n;
+  }
+  if (var <= 0 || best / var < 0.72 || m2 - m1 < 0.17 || m2 < 0.42 || m2 > 0.97 || f < 0.25 || f > 0.985) return 0;
+  const double cut = 0.5 * (m1 + m2);
+  // Açık sınıf: zemin renginin koyulaşmışı mı, koyu bölgenin dışında ve tek yanında mı?
+  double cx[2] = {0, 0}, cy[2] = {0, 0}, cnt[2] = {0, 0}, like = 0;
+  std::vector<uint8_t> dark((size_t)w * h, 0);
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const double r = ratio[(size_t)y * w + x];
+      if (r < 0) continue;
+      const int k = r >= cut;
+      cx[k] += x;
+      cy[k] += y;
+      cnt[k] += 1;
+      dark[(size_t)y * w + x] = !k;
+      if (k) like += std::fabs(ch[1].at(x, y) - r * model(1, x, y)) < 9 && std::fabs(ch[2].at(x, y) - r * model(2, x, y)) < 12;
+    }
+  if (cnt[0] < 100 || cnt[1] < 20 || like < 0.85 * cnt[1]) return 0;
+  std::vector<Component> holes;
+  const std::vector<int> hl = Label(dark, w, h, 0, false, holes);
+  double inside = 0;
+  for (size_t i = 0; i < dark.size(); ++i) inside += ratio[i] >= cut && !dark[i] && !holes[hl[i]].border;
+  const double d = std::hypot(cx[1] / cnt[1] - cx[0] / cnt[0], cy[1] / cnt[1] - cy[0] / cnt[0]);
+  if (inside > 0.12 * cnt[1] || d < 0.22 * std::sqrt(cnt[0])) return 0;
+  return 0.8 * (bgSum / n) * (1 - cut);
+}
+
 Segmentation SegmentPart(const ImageView& img, const SegmentOptions& opt) {
   Segmentation out;
   const int st = std::max(1, (int)std::ceil(std::max(img.w, img.h) / 1100.0));
@@ -1299,43 +1351,93 @@ Segmentation SegmentPart(const ImageView& img, const SegmentOptions& opt) {
   thr = std::max(thr, 3.0 * nz);
   out.contrast = mHi / 255 * top;
 
+  // Gölgeden arınmış fark: zemin renginin koyulaşmışına (s * zemin) olan en küçük uzaklık. Gölge ve
+  // ahşap damarı burada kaybolur, parçanın koyu kalan yan yüzleri kalır.
+  Plane Dn;
+  Dn.Init(w, h);
+  double nzN = 0;
+  {
+    std::vector<double> r;
+    for (int y = 0; y < h; ++y)
+      for (int x = 0; x < w; ++x) {
+        const size_t i = (size_t)y * w + x;
+        if (valid[i] != 1) continue;
+        double cm = 0, mm = 0, m[3];
+        for (int c = 0; c < 3; ++c) {
+          m[c] = model(c, x, y);
+          cm += Sq(cw[c]) * ch[c].at(x, y) * m[c];
+          mm += Sq(cw[c] * m[c]);
+        }
+        const double k = Clamp(mm > 1 ? cm / mm : 1, 0.2, 1);
+        double e = 0;
+        for (int c = 0; c < 3; ++c) e += Sq(cw[c] * (ch[c].at(x, y) - k * m[c]));
+        Dn.at(x, y) = (float)std::sqrt(e);
+        if (inner[i] && !deep[i] && !((x | y) & 1)) r.push_back(Dn.at(x, y));
+      }
+    nzN = r.empty() ? nz : std::max({1.0, 1.4826 * Median(r), 0.4 * Percentile(r, 0.98)});
+  }
+
   std::vector<uint8_t> mask((size_t)w * h, 0);
-  for (size_t i = 0; i < mask.size(); ++i) mask[i] = valid[i] == 1 && inner[i] && D.v[i] > thr;
-  // Küçük kopuklukları kapat, tek tük benekleri at
-  Morph(mask, w, h, 1, true);
-  Morph(mask, w, h, 1, false);
-  Morph(mask, w, h, 1, false);
-  Morph(mask, w, h, 1, true);
   std::vector<Component> comps;
-  std::vector<int> lab = Label(mask, w, h, 1, true, comps);
+  std::vector<int> lab;
   int pick = -1;
-  if (opt.seedX >= 0 && opt.seedY >= 0) {
-    const int sx = (int)(opt.seedX / st), sy = (int)(opt.seedY / st);
-    int bd = 1 << 30;
-    const int R = std::max(6, std::min(w, h) / 20);
-    for (int y = std::max(0, sy - R); y <= std::min(h - 1, sy + R); ++y)
-      for (int x = std::max(0, sx - R); x <= std::min(w - 1, sx + R); ++x) {
-        const int l = lab[(size_t)y * w + x];
-        if (l < 0 || comps[l].area < 30) continue;
-        const int d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
-        if (d < bd) {
-          bd = d;
-          pick = l;
+  const Plane* used = &D;
+  for (int pass = 0;; ++pass) {
+    for (size_t i = 0; i < mask.size(); ++i) mask[i] = valid[i] == 1 && inner[i] && used->v[i] > thr;
+    // Küçük kopuklukları kapat, tek tük benekleri at
+    Morph(mask, w, h, 1, true);
+    Morph(mask, w, h, 1, false);
+    Morph(mask, w, h, 1, false);
+    Morph(mask, w, h, 1, true);
+    comps.clear();
+    lab = Label(mask, w, h, 1, true, comps);
+    pick = -1;
+    if (opt.seedX >= 0 && opt.seedY >= 0) {
+      const int sx = (int)(opt.seedX / st), sy = (int)(opt.seedY / st);
+      int bd = 1 << 30;
+      const int R = std::max(6, std::min(w, h) / 20);
+      for (int y = std::max(0, sy - R); y <= std::min(h - 1, sy + R); ++y)
+        for (int x = std::max(0, sx - R); x <= std::min(w - 1, sx + R); ++x) {
+          const int l = lab[(size_t)y * w + x];
+          if (l < 0 || comps[l].area < 30) continue;
+          const int d = (x - sx) * (x - sx) + (y - sy) * (y - sy);
+          if (d < bd) {
+            bd = d;
+            pick = l;
+          }
+        }
+    }
+    if (pick < 0) {
+      double bs = 0;
+      for (size_t k = 0; k < comps.size(); ++k) {
+        const Component& c = comps[k];
+        const double dx = c.sx / c.area / w - 0.5, dy = c.sy / c.area / h - 0.5;
+        const double near = coinR2 > 0 && Sq(c.sx / c.area - ccx) + Sq(c.sy / c.area - ccy) < coinR2 * 1.3 ? 0.05 : 1;
+        const double s = c.area * std::exp(-(dx * dx + dy * dy) / 0.18) * near;
+        if (s > bs) {
+          bs = s;
+          pick = (int)k;
         }
       }
-  }
-  if (pick < 0) {
-    double bs = 0;
-    for (size_t k = 0; k < comps.size(); ++k) {
-      const Component& c = comps[k];
-      const double dx = c.sx / c.area / w - 0.5, dy = c.sy / c.area / h - 0.5;
-      const double near = coinR2 > 0 && Sq(c.sx / c.area - ccx) + Sq(c.sy / c.area - ccy) < coinR2 * 1.3 ? 0.05 : 1;
-      const double s = c.area * std::exp(-(dx * dx + dy * dy) / 0.18) * near;
-      if (s > bs) {
-        bs = s;
-        pick = (int)k;
+    }
+    if (pass || pick < 0) break;
+    // Parça, zeminin gölgesinden rengiyle ayrılıyorsa eşik zemine yaklaştırılır (çok tonlu parça)
+    {
+      std::vector<double> v;
+      for (size_t i = 0; i < lab.size(); ++i)
+        if (lab[i] == pick) v.push_back(Dn.v[i]);
+      const double part = v.empty() ? 0 : Median(v);
+      if (part > std::max(20.0, 9 * nzN)) {
+        used = &Dn;
+        thr = std::max(4.5 * nzN, 0.3 * part) * std::pow(2.0, (0.5 - Clamp(opt.sensitivity, 0, 1)) * 2.0);
+        continue;
       }
     }
+    // Yüksek parçanın gölgesi de zeminden ayrılır: koyu parçanın bir yanında, zeminin koyulaşmışı
+    // olan açık bir bölge varsa eşik parça ile gölgenin arasına çekilir.
+    const double t2 = ShadowThreshold(ch, lab, pick, w, h, [&](int c, int x, int y) { return model(c, x, y); });
+    if (t2 <= thr) break;
+    thr = t2;
   }
   if (pick < 0 || comps[pick].area < 0.0006 * w * h) return out;
   for (size_t i = 0; i < mask.size(); ++i) mask[i] = lab[i] == pick;
@@ -1353,7 +1455,7 @@ Segmentation SegmentPart(const ImageView& img, const SegmentOptions& opt) {
   const double minHole = std::max(14.0, 0.00025 * comps[pick].area);
   for (size_t i = 0; i < mask.size(); ++i)
     if (!mask[i] && !bg[bl[i]].border && bg[bl[i]].area < minHole) mask[i] = 1;
-  auto loops = TraceMask(mask, D, thr, w, h);
+  auto loops = TraceMask(mask, *used, thr, w, h);
   if (loops.empty()) return out;
   std::sort(loops.begin(), loops.end(), [](const std::vector<double>& a, const std::vector<double>& b) {
     return std::fabs(SignedArea(a)) > std::fabs(SignedArea(b));
@@ -2566,6 +2668,33 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   out.heightMm = y1 - y0;
   out.ok = out.width > 0 && out.heightMm > 0;
   return out;
+}
+
+bool FitCirclePoints(const std::vector<double>& pts, const std::vector<double>& weight, double sigma, CircleFit& out) {
+  std::vector<double> x, y;
+  for (size_t i = 0; i + 1 < pts.size(); i += 2) {
+    x.push_back(pts[i]);
+    y.push_back(pts[i + 1]);
+  }
+  const size_t n = x.size();
+  if (n < 12) return false;
+  if (!FitCircleLsq(x, y, weight.size() == n ? &weight : nullptr, out.cx, out.cy, out.r, &out.rms, 12, 0.3 * sigma)) return false;
+  std::vector<double> d;
+  std::array<int, 24> bin{};
+  for (size_t i = 0; i < n; ++i) {
+    d.push_back(std::fabs(std::hypot(x[i] - out.cx, y[i] - out.cy) - out.r));
+    ++bin[(int)((std::atan2(y[i] - out.cy, x[i] - out.cx) / kPi + 1) * 12) % 24];
+  }
+  int seen = 0, gap = 0, run = 0;
+  for (int i = 0; i < 48; ++i) {
+    run = bin[i % 24] ? 0 : run + 1;
+    gap = std::max(gap, run);
+    if (i < 24) seen += bin[i] > 0;
+  }
+  out.p90 = Percentile(d, 0.92);
+  out.coverage = seen / 24.0;
+  out.gap = std::min(gap, 24) / 24.0;
+  return out.r > 0;
 }
 
 bool TiltFromEdges(Pose& pose, const CoinFit& coin, double coinDiameter, double coinThickness,
