@@ -424,7 +424,7 @@ class MeasureActivity : AppCompatActivity(), MeasureView.Listener {
         val blurMm = m[VisionNative.M_BLUR] * data.coinDiameter / (2 * max(1.0, m[VisionNative.M_COIN_A]))
         if (blurMm > 0.9) list.add(getString(R.string.cm_warn_blur))
         if (m[VisionNative.M_TILT] > 10) list.add(getString(R.string.cm_warn_tilt, m[VisionNative.M_TILT].roundToInt()))
-        if (m[VisionNative.M_BRIGHTNESS] < 55) list.add(getString(R.string.cm_warn_dark))
+        if (m[VisionNative.M_BRIGHTNESS] < 95) list.add(getString(R.string.cm_warn_dark))
         if (m[VisionNative.M_CLIPPED] > 0.4) list.add(getString(R.string.cm_warn_bright))
         if (m[VisionNative.M_COVERAGE] < 0.6) list.add(getString(R.string.cm_warn_coin))
         if (list.isEmpty()) return then()

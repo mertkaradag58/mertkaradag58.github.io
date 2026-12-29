@@ -8,14 +8,15 @@ if tap("Geç", 1, 2) or tap("Atla", 1, 2):
 print(sh(f"am start -W -n {PKG}/{CLS}CoinCameraActivity"))
 time.sleep(3)
 for i in range(4):
-    shot(f"rehber{i + 1}")
-    if not (tap("İleri", 1, 0.5) or tap("Başla", 0, 0.5)):
+    if i in (1, 3):
+        shot(f"rehber{i + 1}")
+    if not (tap("İleri", 0, 0.5) or tap("Başla", 0, 0.5)):
         break
 time.sleep(1)
 shot("para_secimi")
-if tap("Türkiye", 2):
+if tap("Birleşik Devletler", 1):
     shot("ulke_listesi")
-    back()
+    tap("Türkiye", 2)
 tap("1 TL", 3, 3)
 shot("kamera")
 crash("kamera")
@@ -62,7 +63,9 @@ crash("resim")
 for pid, photo, t in (("p2", "foto/braket_2.jpg", "5"), ("p3", "foto/kucuk_1.jpg", "8")):
     project(pid, photo)
     measure(pid)
-    find("Tamam", 20)
+    if not find("Tamam", 12):
+        shot(pid + "_uyari")
+        tap("Bununla devam et", 1, 2)
     type_in(0, t)
     tap("Tamam", 2, 3)
     shot(pid + "_sonuc")

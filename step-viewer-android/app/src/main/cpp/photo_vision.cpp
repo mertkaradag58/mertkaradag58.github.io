@@ -605,16 +605,17 @@ CoinFit FindCoinGray(const uint8_t* y, int w, int h, int stride, double hx, doub
 Quality MeasureQuality(const ImageView& img) {
   Quality q;
   const int st = std::max(1, std::min(img.w, img.h) / 300);
-  double sum = 0, n = 0, clip = 0;
+  double n = 0, clip = 0;
+  std::vector<double> lum;
   for (int y = 0; y < img.h; y += st)
     for (int x = 0; x < img.w; x += st) {
       const uint8_t* p = img.data + (size_t)y * img.stride + 4 * (size_t)x;
-      const double g = 0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2];
-      sum += g;
+      lum.push_back(0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]);
       clip += p[0] > 251 && p[1] > 251 && p[2] > 251;
       n += 1;
     }
-  q.brightness = sum / n;
+  // Ortalama değil parlak uç: koyu masa ve koyu parça, ışık yeterliyken "karanlık" sayılmasın
+  q.brightness = Percentile(std::move(lum), 0.99);
   q.clipped = clip / n;
   return q;
 }

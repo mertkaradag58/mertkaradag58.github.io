@@ -423,7 +423,7 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         val ratio = l.r / g[2]
         return when {
             choice == null -> { setText(R.string.cm_choose_coin, R.string.cm_choose_coin_note); false }
-            l.brightness < 40 -> { setText(R.string.cm_dark_title, R.string.cm_dark_note); false }
+            l.brightness < 75 -> { setText(R.string.cm_dark_title, R.string.cm_dark_note); false }
             !l.found || l.coverage < 0.55f || dist > 1.2f * g[2] -> { setText(R.string.cm_place_title, R.string.cm_place_note); false }
             ratio < 0.84f -> { setText(R.string.cm_closer, R.string.cm_ring_note); false }
             ratio > 1.19f -> { setText(R.string.cm_farther, R.string.cm_ring_note); false }

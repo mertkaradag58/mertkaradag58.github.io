@@ -41,7 +41,7 @@ CoinFit FindCoin(const ImageView& img, double hx, double hy, double hr);
 CoinFit FindCoinGray(const uint8_t* y, int w, int h, int stride, double hx, double hy, double hr);
 
 struct Quality {
-  double brightness = 0;  // 0..255 ortalama
+  double brightness = 0;  // 0..255, en parlak %1'in sınırı
   double clipped = 0;     // 0..1 patlamış (bembeyaz) piksel oranı
 };
 Quality MeasureQuality(const ImageView& img);

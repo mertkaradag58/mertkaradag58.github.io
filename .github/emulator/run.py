@@ -27,7 +27,7 @@ def shot(name):
     n += 1
     with open(f"out/{n:02d}_{name}.png", "wb") as f:
         f.write(adb("exec-out", "screencap", "-p", binary=True))
-    print("ekran", n, name, flush=True)
+    print("ekran", n, name, "|", [t for t, _, _, _ in nodes() if t][:60], flush=True)
 
 
 def nodes():

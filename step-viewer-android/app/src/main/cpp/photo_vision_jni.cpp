@@ -121,15 +121,17 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_findCoin(JNIEnv* env, jobj
   const jlong cap = env->GetDirectBufferCapacity(yBuf);
   if (y != nullptr && w > 0 && h > 0 && stride >= w && cap >= (jlong)stride * (h - 1) + w) {
     const CoinFit c = FindCoinGray(y, w, h, stride, hx, hy, hr);
-    double sum = 0, clip = 0;
-    int n = 0;
+    double clip = 0;
+    int n = 0, hist[256] = {};
     for (int j = 0; j < h; j += 8)
       for (int i = 0; i < w; i += 8, ++n) {
         const int v = y[(size_t)j * stride + i];
-        sum += v;
+        ++hist[v];
         clip += v >= 252;
       }
-    o = {c.ok ? 1.0 : 0.0, c.cx, c.cy, c.a, c.b, c.coverage, c.contrast, c.blur, sum / std::max(1, n), clip / std::max(1, n)};
+    int bright = 255;  // en parlak %1'in sınırı
+    for (int left = n / 100; bright > 0 && left >= hist[bright]; --bright) left -= hist[bright];
+    o = {c.ok ? 1.0 : 0.0, c.cx, c.cy, c.a, c.b, c.coverage, c.contrast, c.blur, (double)bright, clip / std::max(1, n)};
   }
   return ToJava(env, o);
 }
