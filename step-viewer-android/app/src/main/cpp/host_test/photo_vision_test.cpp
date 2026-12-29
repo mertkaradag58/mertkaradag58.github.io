@@ -359,6 +359,12 @@ int main(int argc, char** argv) {
       // Kılavuz daire: gerçek yerin biraz uzağı
       const double k = s.f / s.H;
       const double hx = s.cx + (s.coinX - ox) * k, hy = s.cy + (s.coinY - oy) * k;
+      if (!dump.empty()) {  // telefondaki deneme için paranın yeri (oranla)
+        if (FILE* o = std::fopen((tag + "_para.txt").c_str(), "w")) {
+          std::fprintf(o, "%.4f %.4f %.4f\n", hx / W, hy / H, s.coinR * k / W);
+          std::fclose(o);
+        }
+      }
       const auto t0 = std::chrono::steady_clock::now();
       const CoinFit coin = FindCoin(iv, hx + 25 * N(rng), hy + 25 * N(rng), s.coinR * k * (1 + 0.12 * N(rng)));
       ++runs;

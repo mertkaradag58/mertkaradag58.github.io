@@ -70,6 +70,13 @@ def tap(text, wait=5, sleep=1.0):
     return True
 
 
+def center():
+    """Çizim alanının ortası: en büyük düz View."""
+    v = [b for _, _, c, b in nodes() if c == "android.view.View"]
+    b = max(v, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])) if v else [0, 400, 1080, 1700]
+    return (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b
+
+
 def tapxy(x, y, sleep=1.0):
     sh(f"input tap {int(x)} {int(y)}")
     time.sleep(sleep)
@@ -107,30 +114,50 @@ def crash(where):
     return False
 
 
-def project(pid, photo, name="foto-parca", thickness=10.0):
+def project(pid, photo, name="foto-parca", thickness=10.0, hint=True):
     d = f"/data/user/0/{PKG}/files/photocad/{pid}"
     json.dump({"name": name, "mode": 3, "thickness": thickness, "axis": 0, "updated": 1, "sketches": []}, open("project.json", "w"))
-    json.dump({"coin": "1 TL", "country": "TR", "coinD": 26.15, "coinT": 1.9}, open("measure.json", "w"))
+    m = {"coin": "1 TL", "country": "TR", "coinD": 26.15, "coinT": 1.9}
+    if hint:
+        m["hint"] = list(map(float, open(photo.replace(".jpg", "_para.txt")).read().split()))
+    json.dump(m, open("measure.json", "w"))
     sh(f"mkdir -p {d}")
     adb("push", photo, d + "/photo.jpg")
     adb("push", "project.json", d + "/project.json")
     adb("push", "measure.json", d + "/measure.json")
-    u = sh(f"stat -c %U /data/user/0/{PKG}").strip()
-    sh(f"chown -R {u}:{u} /data/user/0/{PKG}/files; restorecon -R /data/user/0/{PKG}/files")
+    owner()
 
 
 def measure(pid):
+    sh(f"am force-stop {PKG}")
     print(sh(f"am start -W -n {PKG}/{CLS}MeasureActivity --es project {pid}"))
+
+
+def owner():
+    u = sh(f"stat -c %U /data/user/0/{PKG}").strip()
+    sh(f"chown -R {u}:{u} /data/user/0/{PKG}/files /data/user/0/{PKG}/shared_prefs; restorecon -R /data/user/0/{PKG}")
 
 
 adb("root")
 time.sleep(3)
 adb("wait-for-device")
 print(sh("getprop ro.product.cpu.abilist"))
+# Türkçe telefon
+sh("setprop persist.sys.locale tr-TR; setprop sys.boot_completed 0; setprop ctl.restart zygote")
+for _ in range(60):
+    time.sleep(2)
+    if sh("getprop sys.boot_completed").strip() == "1":
+        break
+time.sleep(5)
 apk = glob.glob("apk/**/*.apk", recursive=True)[0]
 print(adb("install", "-r", "-g", apk, timeout=300))
-sh(f"cmd locale set-app-locales {PKG} --user 0 --locales tr-TR")
 sh("settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0")
+# Reklam bileşeni (WebView) sanal telefonun ARM çevirisinde çöküyor: deneme için reklamsız açılır, internet kapalı
+sh("svc wifi disable; svc data disable")
+sh(f"mkdir -p /data/user/0/{PKG}/shared_prefs /data/user/0/{PKG}/files")
+open("billing.xml", "w").write('<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<boolean name="ad_free" value="true" />\n</map>\n')
+adb("push", "billing.xml", f"/data/user/0/{PKG}/shared_prefs/billing.xml")
+owner()
 adb("logcat", "-c")
 
 exec(open(".github/emulator/steps.py", encoding="utf8").read())
