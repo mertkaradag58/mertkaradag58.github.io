@@ -2622,7 +2622,7 @@ bool TiltFromEdges(Pose& pose, const CoinFit& coin, double coinDiameter, double 
   if (segs.size() < 3) return false;
   // Algılayıcı varsa yalnız küçük bir düzeltme yapılabilir (algılayıcı payı + masanın eğimi)
   const bool sensor = pose.tiltSigma < 1;
-  const double priorSigma = (sensor ? 1.0 : 4.0) * kDeg;
+  const double priorSigma = (sensor ? 0.7 : 4.0) * kDeg;
   auto fold = [](double a) { return a - 0.5 * kPi * std::round(a / (0.5 * kPi)); };
   auto normal = [&](double tx, double ty, double* o) {
     for (int k = 0; k < 3; ++k) o[k] = f0.n[k] + tx * f0.e1[k] + ty * f0.e2[k];
@@ -2686,7 +2686,8 @@ bool TiltFromEdges(Pose& pose, const CoinFit& coin, double coinDiameter, double 
       best = nb;
     }
   const double chi = cost(tx, ty, false);
-  if (chi > 9.0 * segs.size() || std::hypot(tx, ty) > 3.5 * priorSigma) return false;  // parça dik kenarlı değil
+  if (chi > 9.0 * segs.size() || std::hypot(tx, ty) > (sensor ? 2.0 : 14.0) * kDeg)
+    return false;  // parça dik kenarlı değil (ör. hafif konik)
   // Belirsizlik: maliyetin eğriliğinden (iki yönün kötüsü)
   const double h = 0.3 * kDeg, c0 = cost(tx, ty, true);
   const double hxx = (cost(tx + h, ty, true) - 2 * c0 + cost(tx - h, ty, true)) / (h * h);
