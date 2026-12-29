@@ -56,7 +56,7 @@ struct Pose {
   double tiltDeg = 0;
   double coinError = 0;         // bağıl ölçek belirsizliği (%90, 0.01 = %1)
   double coinX = 0, coinY = 0;  // paranın düzlemdeki yeri (mm, kamera ayağı = 0)
-  bool tiltKnown = false;
+  double tiltSigma = 2.5;       // eğim belirsizliği (derece): algılayıcı 0.6, bilinmiyorsa 2.5
 };
 
 // up: ekran koordinatında yukarı yön (x sağ, y yukarı, z ekrandan kullanıcıya); null ise
@@ -103,6 +103,12 @@ struct Segmentation {
   double contrast = 0;          // parça / zemin farkı
 };
 Segmentation SegmentPart(const ImageView& img, const SegmentOptions& opt);
+
+// Telefonun eğimini parçanın dik ve paralel kenarlarından bulur (galeriden gelen fotoğrafta tek
+// bilgi budur, kamerada algılayıcıyı düzeltir): eğik çekimde paralel kenarlar yaklaşır. outer, pose ile ve rot = 0 alınmış
+// düzeltilmiş görüntüdeki dış konturdur. Yeterli kenar yoksa ya da tutarsızsa false; pose değişmez.
+bool TiltFromEdges(Pose& pose, const CoinFit& coin, double coinDiameter, double coinThickness,
+                   int imgW, int imgH, const Rectified& rect, const RawLoop& outer);
 
 // Çizim ögeleri: köşe + şişkinlik (bulge = tan(açı/4), DXF ile aynı işaret; y aşağı).
 struct FitLoop {

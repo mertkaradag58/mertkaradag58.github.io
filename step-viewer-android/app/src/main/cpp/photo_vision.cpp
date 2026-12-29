@@ -669,7 +669,7 @@ Pose SolvePose(const CoinFit& coin, double coinDiameter, double coinThickness, d
       n[0] = up[0] / l;
       n[1] = -up[1] / l;
       n[2] = -up[2] / l;
-      p.tiltKnown = true;
+      p.tiltSigma = 0.6;
     }
   }
   if (n[2] > -0.5) return p;  // 60 dereceden fazla eğik
@@ -2529,10 +2529,184 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   return out;
 }
 
+bool TiltFromEdges(Pose& pose, const CoinFit& coin, double coinDiameter, double coinThickness,
+                   int imgW, int imgH, const Rectified& rect, const RawLoop& outer) {
+  const int n = (int)(outer.pts.size() / 2);
+  if (!pose.ok || n < 40) return false;
+  auto X = [&](int i) { return outer.pts[2 * (size_t)(((i % n) + n) % n)]; };
+  auto Y = [&](int i) { return outer.pts[2 * (size_t)(((i % n) + n) % n) + 1]; };
+  double bx0 = 1e18, by0 = 1e18, bx1 = -1e18, by1 = -1e18;
+  int i0 = 0;
+  for (int i = 0; i < n; ++i) {
+    if (X(i) + Y(i) < X(i0) + Y(i0)) i0 = i;
+    bx0 = std::min(bx0, X(i));
+    bx1 = std::max(bx1, X(i));
+    by0 = std::min(by0, Y(i));
+    by1 = std::max(by1, Y(i));
+  }
+  const double diag = std::hypot(bx1 - bx0, by1 - by0);
+  // Kaba çokgen (Douglas-Peucker), sonra her uzun kenara ham noktalardan doğru
+  int far = i0;
+  double fd = 0;
+  for (int i = 0; i < n; ++i) {
+    const double d = std::hypot(X(i) - X(i0), Y(i) - Y(i0));
+    if (d > fd) {
+      fd = d;
+      far = i;
+    }
+  }
+  if (far < i0) far += n;
+  std::vector<int> keep{i0, far};
+  std::vector<std::pair<int, int>> todo{{i0, far}, {far, i0 + n}};
+  while (!todo.empty()) {
+    const auto [a, b] = todo.back();
+    todo.pop_back();
+    const double dx = X(b) - X(a), dy = Y(b) - Y(a), l = std::max(1e-9, std::hypot(dx, dy));
+    double md = 0;
+    int mi = -1;
+    for (int i = a + 1; i < b; ++i) {
+      const double d = std::fabs((X(i) - X(a)) * dy - (Y(i) - Y(a)) * dx) / l;
+      if (d > md) {
+        md = d;
+        mi = i;
+      }
+    }
+    if (md > 1.8 && mi > a) {
+      keep.push_back(mi);
+      todo.push_back({a, mi});
+      todo.push_back({mi, b});
+    }
+  }
+  std::sort(keep.begin(), keep.end());
+  struct Seg {
+    double u0, v0, u1, v1, sigma, a;
+  };
+  std::vector<Seg> segs;
+  const Frame f0 = MakeFrame(pose.n);
+  auto toPhoto = [&](double i, double j, double& u, double& v) {
+    const double px = rect.x0 + i * rect.mm, py = rect.y0 + j * rect.mm, H = pose.height;
+    double q[3];
+    for (int k = 0; k < 3; ++k) q[k] = -H * f0.n[k] + px * f0.e1[k] + py * f0.e2[k];
+    if (q[2] < 1e-6) return false;
+    u = pose.f * q[0] / q[2] + pose.cx;
+    v = pose.f * q[1] / q[2] + pose.cy;
+    return true;
+  };
+  for (size_t k = 0; k < keep.size(); ++k) {
+    const int a = keep[k], b = k + 1 < keep.size() ? keep[k + 1] : keep[0] + n;
+    const double len = std::hypot(X(b) - X(a), Y(b) - Y(a));
+    if (len < std::max(36.0, 0.12 * diag)) continue;
+    const int cut = std::max(3, (int)(0.08 * (b - a)));  // köşe ve radyüs payı
+    double sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+    int m = 0;
+    for (int i = a + cut; i <= b - cut; ++i, ++m) {
+      sx += X(i);
+      sy += Y(i);
+    }
+    if (m < 12) continue;
+    sx /= m;
+    sy /= m;
+    for (int i = a + cut; i <= b - cut; ++i) {
+      sxx += Sq(X(i) - sx);
+      syy += Sq(Y(i) - sy);
+      sxy += (X(i) - sx) * (Y(i) - sy);
+    }
+    const double th = 0.5 * std::atan2(2 * sxy, sxx - syy), c = std::cos(th), s = std::sin(th);
+    const double rms = std::sqrt(std::max(0.0, (sxx * s * s - 2 * sxy * s * c + syy * c * c) / m));
+    if (rms > 1.3) continue;
+    Seg g{};
+    if (!toPhoto(sx - 0.5 * len * c, sy - 0.5 * len * s, g.u0, g.v0) || !toPhoto(sx + 0.5 * len * c, sy + 0.5 * len * s, g.u1, g.v1)) continue;
+    g.sigma = 0.15 * kDeg + 0.6 / len;
+    segs.push_back(g);
+  }
+  if (segs.size() < 3) return false;
+  // Algılayıcı varsa yalnız küçük bir düzeltme yapılabilir (algılayıcı payı + masanın eğimi)
+  const bool sensor = pose.tiltSigma < 1;
+  const double priorSigma = (sensor ? 1.0 : 4.0) * kDeg;
+  auto fold = [](double a) { return a - 0.5 * kPi * std::round(a / (0.5 * kPi)); };
+  auto normal = [&](double tx, double ty, double* o) {
+    for (int k = 0; k < 3; ++k) o[k] = f0.n[k] + tx * f0.e1[k] + ty * f0.e2[k];
+  };
+  // Verilen eğimde kenarların ortak dik eksen takımından sapması
+  auto cost = [&](double tx, double ty, bool prior) {
+    double nn[3];
+    normal(tx, ty, nn);
+    const Frame f = MakeFrame(nn);
+    double c4 = 0, s4 = 0;
+    for (Seg& g : segs) {
+      double ax, ay, bx, by;
+      if (!ToPlane(pose, f, 1, g.u0, g.v0, ax, ay) || !ToPlane(pose, f, 1, g.u1, g.v1, bx, by)) return 1e18;
+      g.a = std::atan2(by - ay, bx - ax);
+      c4 += std::cos(4 * g.a) / Sq(g.sigma);
+      s4 += std::sin(4 * g.a) / Sq(g.sigma);
+    }
+    const double ref = 0.25 * std::atan2(s4, c4);
+    double e = prior ? (Sq(tx) + Sq(ty)) / Sq(priorSigma) : 0;
+    for (Seg& g : segs) {
+      g.a = fold(g.a - ref);
+      e += Sq(g.a / g.sigma);
+    }
+    return e;
+  };
+  // Dik takıma uymayan (eğik) kenarlar baştan ayrılır. Eksen, en çok kenar uzunluğunu toplayan yöndür.
+  {
+    cost(0, 0, false);
+    double best = -1, ref = 0;
+    for (const Seg& r : segs) {
+      double w = 0;
+      for (const Seg& g : segs)
+        if (std::fabs(fold(g.a - r.a)) < 5 * kDeg) w += std::hypot(g.u1 - g.u0, g.v1 - g.v0);
+      if (w > best) {
+        best = w;
+        ref = r.a;
+      }
+    }
+    std::vector<Seg> in;
+    for (const Seg& g : segs)
+      if (std::fabs(fold(g.a - ref)) < 5 * kDeg) in.push_back(g);
+    segs.swap(in);
+  }
+  if (segs.size() < 3) return false;
+  double tx = 0, ty = 0, best = cost(0, 0, true);
+  for (double st = 1.0 * kDeg; st > 0.01 * kDeg; st *= 0.5)
+    for (int it = 0; it < 24; ++it) {
+      double nx = tx, ny = ty, nb = best;
+      for (int a = -1; a <= 1; ++a)
+        for (int b = -1; b <= 1; ++b) {
+          const double e = cost(tx + a * st, ty + b * st, true);
+          if (e < nb) {
+            nb = e;
+            nx = tx + a * st;
+            ny = ty + b * st;
+          }
+        }
+      if (nb >= best) break;
+      tx = nx;
+      ty = ny;
+      best = nb;
+    }
+  const double chi = cost(tx, ty, false);
+  if (chi > 9.0 * segs.size() || std::hypot(tx, ty) > 3.5 * priorSigma) return false;  // parça dik kenarlı değil
+  // Belirsizlik: maliyetin eğriliğinden (iki yönün kötüsü)
+  const double h = 0.3 * kDeg, c0 = cost(tx, ty, true);
+  const double hxx = (cost(tx + h, ty, true) - 2 * c0 + cost(tx - h, ty, true)) / (h * h);
+  const double hyy = (cost(tx, ty + h, true) - 2 * c0 + cost(tx, ty - h, true)) / (h * h);
+  const double hxy = (cost(tx + h, ty + h, true) - cost(tx + h, ty - h, true) - cost(tx - h, ty + h, true) + cost(tx - h, ty - h, true)) / (4 * h * h);
+  const double mean = 0.5 * (hxx + hyy), dif = std::hypot(0.5 * (hxx - hyy), hxy), low = std::max(1e-9, mean - dif);
+  double nn[3];
+  normal(tx, ty, nn);
+  const double up[3] = {nn[0], -nn[1], -nn[2]};
+  Pose q = SolvePose(coin, coinDiameter, coinThickness, pose.f, imgW, imgH, up);
+  if (!q.ok) return false;
+  q.tiltSigma = sensor ? 0.6 : Clamp(1.3 * std::sqrt(2.0 / low) / kDeg, 0.8, 2.5);
+  pose = q;
+  return true;
+}
+
 double EstimateError(const Pose& pose, double L, double coinDistance, double thickness, double noise,
                      bool calibrated) {
   const double H = std::max(50.0, pose.height);
-  const double sTilt = (pose.tiltKnown ? 0.6 : 2.5) * kDeg;
+  const double sTilt = Clamp(pose.tiltSigma, 0.6, 2.5) * kDeg;
   const double edge = 0.05 + 0.7 * noise;
   // Eğim hatası ölçeği konuma göre değiştirir: para ile parça arası ve parça boyunca
   const double inPart = sTilt * L / H * 0.35 * L;

@@ -98,7 +98,7 @@
     <string name="cm_mismatch_switch">Para %1$s</string>
     <string name="cm_mismatch_apply">Benim ölçümü kullan</string>
     <string name="cm_round_title">Ölçüleri yuvarla</string>
-    <string name="cm_round_off">Yuvarlama</string>
+    <string name="cm_round_off">Yuvarlama yapma</string>
     <string name="cm_detail">Ayrıntı (küçük şekiller kayboluyorsa artırın, kenarlar dalgalıysa azaltın)</string>
     <string name="cm_pick_part">Parçayı yeniden seç</string>
     <string name="cm_from_left">Sol kenardan</string>

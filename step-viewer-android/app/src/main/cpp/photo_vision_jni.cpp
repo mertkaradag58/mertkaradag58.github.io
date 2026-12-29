@@ -20,7 +20,7 @@ enum Meta {
   kStatus = 0,
   kCoinCx, kCoinCy, kCoinA, kCoinB, kCoinAngle, kCoinCoverage, kCoinContrast, kCoinBlur,
   kBrightness, kClipped,
-  kFocal, kPoseCx, kPoseCy, kN0, kN1, kN2, kHeight, kTilt, kCoinError, kCoinX, kCoinY, kTiltKnown,
+  kFocal, kPoseCx, kPoseCy, kN0, kN1, kN2, kHeight, kTilt, kCoinError, kCoinX, kCoinY, kTiltSigma,
   kMm, kRot, kFootX, kFootY, kRectCoinX, kRectCoinY, kRectCoinR, kRectW, kRectH,
   kTouches, kContrast, kX0, kY0,
   kMetaCount
@@ -173,8 +173,27 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_analyze(JNIEnv* env, jobje
     meta[kCoinBlur] = c.blur;
     if (!c.ok) return finish(kNoCoin);
     const double up[3] = {p[7], p[8], p[9]};
-    const Pose pose = SolvePose(c, p[3], p[4], p[5], img.w, img.h, p[6] > 0.5 ? up : nullptr);
+    Pose pose = SolvePose(c, p[3], p[4], p[5], img.w, img.h, p[6] > 0.5 ? up : nullptr);
     if (!pose.ok) return finish(kNoPose);
+    double rot = 0;
+    {
+      Rectified r0;
+      if (!Rectify(img, pose, p[3], 0, 1000, r0)) return finish(kNoPose);
+      so.coinX = r0.coinX;
+      so.coinY = r0.coinY;
+      so.coinR = r0.coinR;
+      so.findInner = false;
+      Segmentation g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
+      // Eğim parçanın dik kenarlarıyla düzeltilir; yön yeni duruşa göre yeniden ölçülür
+      if (g0.ok && TiltFromEdges(pose, c, p[3], p[4], img.w, img.h, r0, g0.loops[0]) &&
+          Rectify(img, pose, p[3], 0, 1000, r0)) {
+        so.coinX = r0.coinX;
+        so.coinY = r0.coinY;
+        so.coinR = r0.coinR;
+        g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
+      }
+      if (g0.ok) rot = g0.dominantAngle;
+    }
     meta[kFocal] = pose.f;
     meta[kPoseCx] = pose.cx;
     meta[kPoseCy] = pose.cy;
@@ -186,18 +205,7 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_analyze(JNIEnv* env, jobje
     meta[kCoinError] = pose.coinError;
     meta[kCoinX] = pose.coinX;
     meta[kCoinY] = pose.coinY;
-    meta[kTiltKnown] = pose.tiltKnown;
-    double rot = 0;
-    {
-      Rectified r0;
-      if (!Rectify(img, pose, p[3], 0, 1000, r0)) return finish(kNoPose);
-      so.coinX = r0.coinX;
-      so.coinY = r0.coinY;
-      so.coinR = r0.coinR;
-      so.findInner = false;
-      const Segmentation g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
-      if (g0.ok) rot = g0.dominantAngle;
-    }
+    meta[kTiltSigma] = pose.tiltSigma;
     if (!Rectify(img, pose, p[3], rot, 2600, r1)) return finish(kNoPose);
   }
   meta[kMm] = r1.mm;
@@ -303,7 +311,7 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_estimate(JNIEnv* env, jobj
   p.height = m[kHeight];
   p.tiltDeg = m[kTilt];
   p.coinError = m[kCoinError];
-  p.tiltKnown = m[kTiltKnown] > 0.5;
+  p.tiltSigma = m[kTiltSigma];
   return EstimateError(p, length, coinDistance, thickness, noise, calibrated);
 }
 

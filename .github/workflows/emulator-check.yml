@@ -23,14 +23,6 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-      - name: Dalın son başarılı APK'sı
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          RUN=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/step-viewer-android.yml/runs?branch=$GITHUB_REF_NAME&status=success&per_page=1" --jq '.workflow_runs[0].id')
-          echo "APK run: $RUN"
-          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n step-viewer-apk -D apk
-          ls -l apk
       - name: Yapay fotoğraflar
         run: |
           mkdir -p foto
@@ -65,6 +57,18 @@ jobs:
             sleep 3
           done
           cat emu.log; "$ADB" devices; exit 1
+      - name: Bu commit'in APK'sı (derleme bitene kadar beklenir)
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 45); do
+            R=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/step-viewer-android.yml/runs?head_sha=$GITHUB_SHA&per_page=1" --jq '.workflow_runs[0] | [.id, .status, .conclusion] | @tsv')
+            case "$R" in *completed*success*) break ;; *completed*) echo "derleme basarisiz: $R"; exit 1 ;; esac
+            sleep 15
+          done
+          gh run download "$(echo "$R" | cut -f1)" -R "$GITHUB_REPOSITORY" -n step-viewer-apk -D apk
+          ls -l apk
       - name: Ekranları gez
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"

@@ -56,7 +56,9 @@ crash("kati_3b")
 measure("p1")
 time.sleep(5)
 shot("yeniden_acildi")
-tap("Teknik resim", 2, 14)
+tap("Teknik resim", 2, 10)
+if tap("Tamam", 3, 8):
+    pass
 shot("resim")
 crash("resim")
 
@@ -81,5 +83,7 @@ for pid, photo, t in (("p2", "foto/braket_2.jpg", "5"), ("p3", "foto/kucuk_1.jpg
         crash("dxf")
     else:
         tap("Teknik resim", 2, 14)
+        if find("Antet"):
+            tap("Tamam", 1, 8)
         shot(pid + "_resim")
         crash(pid + "_resim")

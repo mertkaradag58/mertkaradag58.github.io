@@ -375,7 +375,9 @@ int main(int argc, char** argv) {
       }
       // Telefon algılayıcısı: 0,5 derece hatalı yukarı yönü, odak %1 hatalı
       const double up[3] = {s.nx + 0.0087 * N(rng) * 0.7, -(s.ny + 0.0087 * N(rng) * 0.7), std::sqrt(1 - s.nx * s.nx - s.ny * s.ny)};
-      const Pose pose = SolvePose(coin, 26.15, 1.9, s.f * (1 + 0.01 * N(rng)), W, H, up);
+      // PV_NOTILT: galeriden gelen fotoğraf gibi, eğim ve odak bilinmez
+      const bool noTilt = std::getenv("PV_NOTILT") != nullptr;
+      Pose pose = SolvePose(coin, 26.15, 1.9, s.f * (1 + 0.01 * N(rng)), W, H, noTilt ? nullptr : up);
       Rectified r0, r1;
       SegmentOptions so;
       bool ok = pose.ok && Rectify(iv, pose, 26.15, 0, 1000, r0);
@@ -386,6 +388,17 @@ int main(int argc, char** argv) {
         so.coinR = r0.coinR;
         so.findInner = false;
         g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
+        if (g0.ok && std::getenv("PV_NOEDGE") == nullptr) {
+          const bool found = TiltFromEdges(pose, coin, 26.15, 1.9, W, H, r0, g0.loops[0]);
+          std::printf("  kenardan egim: %d, bulunan %.2f %.2f gercek %.2f %.2f, belirsizlik %.2f\n", found, pose.n[0] * 57.3,
+                      pose.n[1] * 57.3, s.nx * 57.3, s.ny * 57.3, pose.tiltSigma);
+          if (found && Rectify(iv, pose, 26.15, 0, 1000, r0)) {
+            so.coinX = r0.coinX;
+            so.coinY = r0.coinY;
+            so.coinR = r0.coinR;
+            g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
+          }
+        }
         ok = g0.ok && Rectify(iv, pose, 26.15, g0.dominantAngle, 2600, r1);
       }
       if (ok) {
