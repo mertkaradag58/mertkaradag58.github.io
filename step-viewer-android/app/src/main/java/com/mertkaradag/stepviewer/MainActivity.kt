@@ -304,6 +304,7 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton(R.string.cancel, null)
                     .show()
             },
+            onBuyPro = { billing.buyAdFree(this) },
         )
         home.build()
         updateDisplayLabel()
@@ -311,11 +312,15 @@ class MainActivity : AppCompatActivity() {
         ads = Ads(this, findViewById(R.id.ad_container))
         billing = Billing(
             context = this,
-            onAdFreeChanged = { adFree -> if (adFree) ads.disable() else ads.enable() },
+            onAdFreeChanged = { adFree ->
+                if (adFree) ads.disable() else ads.enable()
+                home.setPro(adFree)
+            },
             onMessage = { res -> if (!isDestroyed) Toast.makeText(this, res, Toast.LENGTH_LONG).show() },
         )
         // Reklamsız alınmışsa reklam altyapısı (ve onay formu) hiç başlatılmaz
         pro = ProGate(this, billing)
+        home.setPro(billing.adFree)
         if (billing.adFree) ads.disable() else ads.start()
         billing.start()
 

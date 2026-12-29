@@ -37,10 +37,13 @@ class HomeScreen(
     private val onAddFolder: () -> Unit,
     private val onOpenUri: (uri: Uri, name: String) -> Unit,
     private val onRemoveFolder: (CadFiles.Folder) -> Unit,
+    private val onBuyPro: () -> Unit,
 ) {
     private val d = context.resources.displayMetrics.density
     private var query = ""
     private var searchField: EditText? = null
+    private var proCard: View? = null
+    private var isPro = true
     private val listArea = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
 
     /** Klasör içerikleri (arka planda okunur, önbellek). */
@@ -120,6 +123,14 @@ class HomeScreen(
             topMargin = dp(6)
         })
 
+        // Pro tanıtımı (Pro alınmışsa görünmez)
+        val card = buildProCard()
+        card.visibility = if (isPro) View.GONE else View.VISIBLE
+        proCard = card
+        container.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10)
+        })
+
         // Arama
         val search = EditText(context).apply {
             hint = context.getString(R.string.home_search)
@@ -171,6 +182,101 @@ class HomeScreen(
             setPadding(0, dp(10), 0, 0)
             gravity = Gravity.CENTER
         })
+    }
+
+    /** Pro alınınca kart kalkar; satın alma iade edilirse geri gelir. */
+    fun setPro(pro: Boolean) {
+        isPro = pro
+        proCard?.visibility = if (pro) View.GONE else View.VISIBLE
+    }
+
+    /** "Cepte CAD Pro" kartı: avantajlar ve satın alma düğmesi. Fiyat yazılmaz, onu Google Play gösterir. */
+    private fun buildProCard(): View {
+        val white = 0xFFFFFFFF.toInt()
+        val soft = 0xFFC9D2E3.toInt()
+        val orange = 0xFFFF9A4D.toInt()
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(12))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2233.toInt(), 0xFF35425F.toInt()),
+            ).apply {
+                cornerRadius = 18 * d
+                setStroke(dp(1), 0x66FF9A4D)
+            }
+        }
+        val head = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        head.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_star)
+            imageTintList = ColorStateList.valueOf(orange)
+        }, LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(12) })
+        head.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(TextView(context).apply {
+                text = context.getString(R.string.pro_title)
+                textSize = 17f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(white)
+            })
+            addView(TextView(context).apply {
+                text = context.getString(R.string.pro_price_line_noprice)
+                textSize = 12.5f
+                setTextColor(soft)
+            })
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        box.addView(head)
+
+        // Avantajlar: iki sütun
+        val items = context.resources.getStringArray(R.array.home_pro_items)
+        for (i in items.indices step 2) {
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (k in i..i + 1) {
+                val cell = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+                if (k < items.size) {
+                    cell.addView(ImageView(context).apply {
+                        setImageResource(R.drawable.ic_check)
+                        imageTintList = ColorStateList.valueOf(orange)
+                    }, LinearLayout.LayoutParams(dp(16), dp(16)).apply {
+                        topMargin = dp(1)
+                        marginEnd = dp(6)
+                    })
+                    cell.addView(TextView(context).apply {
+                        text = items[k]
+                        textSize = 13f
+                        setTextColor(white)
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                }
+                row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = if (k == i) dp(8) else 0
+                })
+            }
+            box.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = if (i == 0) dp(12) else dp(7)
+            })
+        }
+
+        box.addView(MaterialButton(context).apply {
+            text = context.getString(R.string.home_pro_buy)
+            minHeight = dp(48)
+            cornerRadius = dp(14)
+            backgroundTintList = ColorStateList.valueOf(0xFFE8650E.toInt())
+            setTextColor(white)
+            setOnClickListener { onBuyPro() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(10)
+        })
+        box.addView(TextView(context).apply {
+            text = context.getString(R.string.home_pro_trial)
+            textSize = 12f
+            gravity = Gravity.CENTER
+            setTextColor(soft)
+            setPadding(0, dp(2), 0, 0)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return box
     }
 
     fun refresh() {

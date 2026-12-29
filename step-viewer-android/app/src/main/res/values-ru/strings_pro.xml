@@ -15,4 +15,17 @@
     <string name="billing_restored">Покупка восстановлена: Cepte CAD Pro активен.</string>
     <string name="billing_nothing_to_restore">Для этого аккаунта Google покупка Pro не найдена.</string>
     <string name="billing_pending">Платёж ожидает подтверждения. Pro откроется после подтверждения.</string>
+    <!-- Ana ekrandaki Pro kartı -->
+    <string name="home_pro_buy">Купить Pro</string>
+    <string name="home_pro_trial">Каждый инструмент можно 2 раза попробовать бесплатно.</string>
+    <string-array name="home_pro_items">
+        <item>Чертёж (PDF/DXF)</item>
+        <item>3D-модель по фото</item>
+        <item>Развёртка металла</item>
+        <item>Отчёт контроля качества</item>
+        <item>Расчёт стоимости</item>
+        <item>Экспорт STL/OBJ/GLB</item>
+        <item>Спецификация (CSV)</item>
+        <item>Без рекламы</item>
+    </string-array>
 </resources>
