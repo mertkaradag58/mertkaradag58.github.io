@@ -47,6 +47,8 @@ class DrawingSheet(
     val paperName: String get() = PAPERS.getOrElse(paper) { "A4" }
 
     companion object {
+        private const val TEXT_K = 20f
+
         val PAPERS = arrayOf("A4", "A3", "A2", "A1", "A0")
 
         const val OP_POLYLINE = 1
@@ -213,10 +215,6 @@ class DrawingSheet(
         c.drawText(t.text, 0f, dy * k, p)
         c.restore()
         p.textScaleX = 1f
-    }
-
-    private companion object {
-        const val TEXT_K = 20f
     }
 }
 
