@@ -64,9 +64,29 @@ object StepNative {
 
     /**
      * Teknik resim görünüşleri (yalnızca CAD): [FloatArray segmentler, IntArray aralıklar,
-     * DoubleArray sınır kutusu]. Bkz. [TechDrawing.load]. Arka planda çağrılmalı.
+     * DoubleArray sınır kutusu]. Eski basit görünüşler. Arka planda çağrılmalı.
      */
     external fun drawingViews(partIds: IntArray?, zUp: Boolean, hidden: Boolean): Array<Any>?
+
+    /**
+     * Profesyonel teknik resim sayfası (yalnızca CAD): [FloatArray çizim listesi, ByteArray metinler
+     * ('\u0001' ayrılmış), DoubleArray {kâğıt g, kâğıt y, kâğıt, ölçek, kesit var, yön}, ByteArray ölçek
+     * yazısı]. Bkz. [DrawingSheet.load]. Arka planda çağrılmalı.
+     */
+    external fun drawingSheet(
+        partIds: IntArray?,
+        local: Boolean,
+        items: IntArray?,
+        opts: IntArray,
+        texts: ByteArray,
+        bom: ByteArray?,
+    ): Array<Any>?
+
+    /**
+     * Ürün ağacı / kesim listesi: parça başına 7 değer [grup, boyut1, boyut2, boyut3, hacim mm³,
+     * yuvarlak çap, yuvarlak boy]. Mesh dosyalarında null. Arka planda çağrılmalı.
+     */
+    external fun partStocks(): DoubleArray?
 
     /**
      * Sac açınımı (yalnızca CAD). faceId < 0: parçanın en büyük düz yüzü taban olur.
