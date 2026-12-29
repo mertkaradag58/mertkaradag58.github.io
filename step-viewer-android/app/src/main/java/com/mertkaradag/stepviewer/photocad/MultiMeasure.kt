@@ -176,8 +176,17 @@ class MultiMeasure(val project: PhotoCadProject) {
         choices.add(doubleArrayOf(b.v[0], u, v, h, state.toDouble()))
     }
 
-    /** Fotoğraf değişti: ona bağlı seçimler geçersiz. */
-    fun forget() { edits.clear(); choices.clear(); caliper.fill(0.0); ok = false }
+    /** Fotoğraf değişti: yerlerine göre tanınan seçimler geçersiz; kumpas ölçüsü parçaya aittir, kalır. */
+    fun forget() { edits.clear(); choices.clear(); ok = false }
+
+    /** Eksenin göründüğü (çekilmiş) fotoğraflar. */
+    fun viewsOf(axis: Int): List<Int> = order.filter { v -> !skipped[v] && shots[v]?.affine != null && (axis(v, 0) == axis || axis(v, 1) == axis) }
+
+    /** Çıkıntının kendi görünüşündeki dikdörtgeni (x0, y0, x1, y1; mm, y aşağı). */
+    fun rectOf(b: Block): DoubleArray {
+        val h = shots[b.view]?.height ?: 0.0
+        return doubleArrayOf(b.v[1], h - b.v[4], b.v[3], h - b.v[2])
+    }
 
     @Throws(IOException::class)
     fun build(out: File): DoubleArray {

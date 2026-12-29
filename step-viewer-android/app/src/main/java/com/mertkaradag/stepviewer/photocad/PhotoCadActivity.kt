@@ -110,13 +110,13 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
     }
     /** Teknik resim olarak açılan resim / PDF. */
     private val pickDrawingImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        uri?.let { loadImage(it, lineArt = true) }
+        if (uri != null) loadImage(uri, lineArt = true) else autoCancelled()
     }
     private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { loadPdf(it) }
+        if (uri != null) loadPdf(uri) else autoCancelled()
     }
     private val takeDrawingPicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
-        if (ok) loadImage(Uri.fromFile(captureFile), lineArt = true)
+        if (ok) loadImage(Uri.fromFile(captureFile), lineArt = true) else autoCancelled()
     }
     private var pendingSave: File? = null
     private val saveStep = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
@@ -148,7 +148,8 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             openProject(loaded, savedInstanceState?.getInt(KEY_VIEW) ?: 0)
         } else {
             project = PhotoCadProject.create(this)
-            showStartDialog()
+            autoPending = savedInstanceState?.getBoolean(KEY_AUTO) ?: false
+            start(if (savedInstanceState == null) intent.getIntExtra(EXTRA_START, START_DRAWING) else -1)
         }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -165,6 +166,7 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             saveProject()
             outState.putString(KEY_PROJECT, project.id)
             outState.putInt(KEY_VIEW, current)
+            outState.putBoolean(KEY_AUTO, autoPending)
         }
     }
 
@@ -175,6 +177,8 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
 
     override fun onDestroy() {
         executor.shutdownNow()
+        // Hiç resim almadan çıkıldıysa boş klasör bırakma
+        if (isFinishing && ::project.isInitialized && !File(project.dir, "project.json").exists()) project.dir.deleteRecursively()
         super.onDestroy()
     }
 
@@ -202,7 +206,7 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> showMethodDialog(false)
-                    2 -> showProjectsDialog(false)
+                    2 -> showProjectsDialog()
                     3 -> showHelp()
                     4 -> confirmDelete()
                 }
@@ -409,32 +413,22 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
         getString(R.string.pc_method_extrude), getString(R.string.pc_method_two_view), getString(R.string.pc_method_revolve),
     )
 
-    private fun showStartDialog() {
-        val projects = PhotoCadProject.list(this)
-        val items = mutableListOf(getString(R.string.pc_method_coin), getString(R.string.pc_method_auto))
-        items.addAll(methodLabels())
-        if (projects.isNotEmpty()) items.add(getString(R.string.pc_open_saved, projects.size))
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.pc_start_title)
-            .setItems(items.toTypedArray()) { _, which ->
-                when {
-                    which == 0 -> coinCamera.launch(Intent(this, CoinCameraActivity::class.java))
-                    which == 1 -> startAuto()
-                    which <= 4 -> {
-                        project.mode = which - 2
-                        openProject(project, 0)
-                        if (project.mode == PhotoCadNative.MODE_REVOLVE) toast(R.string.pc_revolve_tip, long = true)
-                    }
-                    else -> showProjectsDialog(true)
-                }
+    /** Parça türü ekranında ([PartTypeActivity]) seçilen yol. */
+    private fun start(what: Int) {
+        when (what) {
+            START_DRAWING -> startAuto()
+            in 0..2 -> {
+                project.mode = what
+                openProject(project, 0)
+                if (what == PhotoCadNative.MODE_REVOLVE) toast(R.string.pc_revolve_tip, long = true)
             }
-            .setOnCancelListener { finish() }
-            .show()
+            else -> { if (autoPending) project.mode = PhotoCadNative.MODE_TWO_VIEW; openProject(project, 0) }
+        }
     }
 
-    /** Para ile ölçülü çekim kendi ekranında sürer; vazgeçilirse yöntem seçimine dönülür. */
-    private val coinCamera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == RESULT_OK) finish() else showStartDialog()
+    /** Otomatik taramada dosya seçilmediyse parça türü ekranına dön. */
+    private fun autoCancelled() {
+        if (autoPending && project.sketches.all { it.image == null }) finish()
     }
 
     /** Teknik resimden tam otomatik: kaynak seç, tara, katıyı üret. */
@@ -458,12 +452,17 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             .show()
     }
 
-    private fun showProjectsDialog(fromStart: Boolean) {
+    private fun showProjectsDialog() {
         val projects = PhotoCadProject.list(this)
         if (projects.isEmpty()) { toast(R.string.pc_no_projects); return }
         val df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         val labels = projects.map { p ->
-            val method = if (p.mode == PhotoCadNative.MODE_COIN) getString(R.string.pc_method_coin) else methodLabels().getOrElse(p.mode) { "" }
+            val method = when (p.mode) {
+                PhotoCadNative.MODE_COIN -> getString(R.string.pc_method_coin)
+                PhotoCadNative.MODE_THREE -> getString(R.string.pt_stepped)
+                PhotoCadNative.MODE_TURNED -> getString(R.string.pt_turned)
+                else -> methodLabels().getOrElse(p.mode) { "" }
+            }
             "${p.name}  ·  ${method.substringBefore(" (")}\n${df.format(Date(p.updated))}"
         }.toTypedArray()
         MaterialAlertDialogBuilder(this)
@@ -471,12 +470,12 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             .setItems(labels) { _, which ->
                 saveProject()
                 val p = projects[which]
-                if (p.mode == PhotoCadNative.MODE_COIN) {
-                    startActivity(Intent(this, MeasureActivity::class.java).putExtra(EXTRA_PROJECT, p.id))
+                if (p.mode >= PhotoCadNative.MODE_COIN) {
+                    val to = if (p.mode == PhotoCadNative.MODE_COIN) MeasureActivity::class.java else MultiMeasureActivity::class.java
+                    startActivity(Intent(this, to).putExtra(EXTRA_PROJECT, p.id))
                     finish()
                 } else openProject(p, 0)
             }
-            .setOnCancelListener { if (fromStart) showStartDialog() }
             .show()
     }
 
@@ -515,9 +514,8 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             .setMessage(R.string.pc_delete_confirm)
             .setPositiveButton(R.string.pc_delete) { _, _ ->
                 project.dir.deleteRecursively()
-                project = PhotoCadProject.create(this)
-                openProject(project, 0)
-                showStartDialog()
+                project = PhotoCadProject(project.dir) // onPause boş projeyi yeniden yazmasın
+                finish()
             }
             .setNegativeButton(R.string.pc_cancel, null)
             .show()
@@ -568,6 +566,7 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
                     else -> withCamera { takeDrawingPicture.launch(shareUri(captureFile)) }
                 }
             }
+            .setOnCancelListener { autoCancelled() }
             .show()
     }
 
@@ -1355,9 +1354,13 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
 
     companion object {
         const val EXTRA_PROJECT = "project"
+        /** Yeni parçada yol: 0..2 elle yöntemler (PhotoCadNative.MODE_*), [START_DRAWING] teknik resimden otomatik. */
+        const val EXTRA_START = "start"
+        const val START_DRAWING = 10
         private const val PHOTO_PX = 1600
         private const val DRAWING_PX = 2400
         private const val KEY_PROJECT = "project"
         private const val KEY_VIEW = "view"
+        private const val KEY_AUTO = "auto"
     }
 }

@@ -791,9 +791,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     // -----------------------------------------------------------------------
-    /** Fotoğraftan kaba katı model (STEP) ekranı. */
+    /** Fotoğraftan ya da teknik resimden katı: önce parça türü sorulur. */
     private fun openPhotoCad() {
-        startActivity(Intent(this, com.mertkaradag.stepviewer.photocad.PhotoCadActivity::class.java))
+        startActivity(Intent(this, com.mertkaradag.stepviewer.photocad.PartTypeActivity::class.java))
     }
 
     // Dosya açma

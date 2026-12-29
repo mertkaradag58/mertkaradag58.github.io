@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -39,6 +40,9 @@ class MeasureView(context: Context) : View(context) {
     var outlineOnly = false
         set(v) { field = v; invalidate() }
     var mode = Mode.EDIT
+        set(v) { field = v; invalidate() }
+    /** Vurgulanan dikdörtgenler (x0, y0, x1, y1; mm): seçimi sorulan çıkıntılar. */
+    var marks: List<DoubleArray> = emptyList()
         set(v) { field = v; invalidate() }
 
     private val d = resources.displayMetrics.density
@@ -72,21 +76,23 @@ class MeasureView(context: Context) : View(context) {
         val b = bitmap ?: return
         var r = RectF(0f, 0f, b.width.toFloat(), b.height.toFloat())
         val md = data
+        m.reset()
         if (mode == Mode.EDIT && md != null && md.shapes.isNotEmpty()) {
+            // Görünüş düz dursun: fotoğraf yan ya da ters çekilmiş olabilir
+            md.affine?.let { m.postRotate(-Math.toDegrees(atan2(it[3], it[0])).toFloat()) }
             val q = RectF(1e9f, 1e9f, -1e9f, -1e9f)
             val p = md.shapes[0].sample()
             var i = 0
             while (i < p.size) {
-                val z = md.toPixel(p[i], p[i + 1])
-                q.left = min(q.left, z[0].toFloat()); q.right = max(q.right, z[0].toFloat())
-                q.top = min(q.top, z[1].toFloat()); q.bottom = max(q.bottom, z[1].toFloat())
+                val z = scr(p[i], p[i + 1])
+                q.left = min(q.left, z[0]); q.right = max(q.right, z[0])
+                q.top = min(q.top, z[1]); q.bottom = max(q.bottom, z[1])
                 i += 2
             }
             r = q
         }
         val pad = (if (mode == Mode.EDIT) 64 else 8) * d
-        val s = min((width - 2 * pad) / r.width(), (height - 2 * pad) / r.height())
-        m.reset()
+        val s = min((width - 2 * pad) / max(1f, r.width()), (height - 2 * pad) / max(1f, r.height()))
         m.postScale(s, s)
         m.postTranslate(width / 2f - r.centerX() * s, height / 2f - r.centerY() * s)
         fitted = true
@@ -156,6 +162,13 @@ class MeasureView(context: Context) : View(context) {
                 c.drawPath(q, line)
                 line.strokeWidth = 2.5f * d; line.pathEffect = null
             }
+        }
+        for (k in marks) {
+            val p = path(FitShape(-1, false, false, xs = doubleArrayOf(k[0], k[2], k[2], k[0]), ys = doubleArrayOf(k[1], k[1], k[3], k[3]), bs = DoubleArray(4)))
+            c.drawPath(p, halo)
+            line.color = amber; line.pathEffect = dash
+            c.drawPath(p, line)
+            line.pathEffect = null
         }
         drawOverall(c, md)
         drawHoleTags(c, md)

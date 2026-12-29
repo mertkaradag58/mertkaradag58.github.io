@@ -187,7 +187,12 @@ class PartTypeActivity : AppCompatActivity() {
     private fun fillSaved() {
         if (executor.isShutdown) return
         executor.execute {
-            val items = PhotoCadProject.list(this).take(30).map { p ->
+            val items = PhotoCadProject.list(this).filter { p ->
+                // Hiç fotoğraf çekilmeden yarım kalan parça listelenmez
+                val empty = p.mode >= PhotoCadNative.MODE_THREE && (0..2).none { File(MultiMeasure.dir(p, it), "photo.jpg").exists() }
+                if (empty && System.currentTimeMillis() - p.updated > 3_600_000L) p.dir.deleteRecursively()
+                !empty
+            }.take(30).map { p ->
                 val f = listOf("rect.jpg", "v0/rect.jpg", "v1/rect.jpg", "v2/rect.jpg", "photo.jpg").map { File(p.dir, it) }
                     .plus(p.sketches.mapNotNull { s -> s.image?.let { p.imageFile(it) } }).firstOrNull { it.exists() }
                 val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
