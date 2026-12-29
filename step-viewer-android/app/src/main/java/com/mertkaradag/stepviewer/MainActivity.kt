@@ -506,8 +506,11 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackHandling() {
         onBackPressedDispatcher.addCallback(this) {
             when {
+                loading && progressCancel.visibility == View.VISIBLE -> cancelLoad()
+                pickTarget != PICK_NONE || dxfPickMode || sheetPickMode -> stopAllPicks()
                 measureMode -> setMeasureMode(false)
                 selectMode -> setSelectMode(false)
+                explodeCard.visibility == View.VISIBLE -> closeExplode()
                 sectionOn -> setSection(false)
                 else -> {
                     isEnabled = false
@@ -845,10 +848,13 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?): Boolean {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let {
-                drawingAfterLoad = intent.getBooleanExtra(EXTRA_OPEN_DRAWING, false)
+                // Başka bir dosya açılıyorken gelen istek reddedilir; bayraklar o dosyaya yapışmasın
                 val free = !loading
                 loadModel(it, persist = true)
-                if (free) threadHints = intent.getStringExtra(EXTRA_THREADS).orEmpty()
+                if (free) {
+                    drawingAfterLoad = intent.getBooleanExtra(EXTRA_OPEN_DRAWING, false)
+                    threadHints = intent.getStringExtra(EXTRA_THREADS).orEmpty()
+                }
                 return true
             }
         }
@@ -906,6 +912,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         loading = true
+        drawingAfterLoad = false
         threadHints = ""
         val token = ++loadToken
         val name = displayName(uri)
@@ -1156,7 +1163,7 @@ class MainActivity : AppCompatActivity() {
         currentUri = null
         Session.clear()
         notes.clear()
-        stopPick()
+        stopAllPicks()
         modelView.visibility = View.VISIBLE
         setMeasureMode(false)
         setSelectMode(false)
@@ -1206,7 +1213,7 @@ class MainActivity : AppCompatActivity() {
         currentName = name
         notes.load(name)
         sectionFace = null
-        stopPick()
+        stopAllPicks()
         partVisible = BooleanArray(mesh.partCount) { true }
         partColor = IntArray(mesh.partCount)
         partTransparent = BooleanArray(mesh.partCount)
@@ -1219,7 +1226,6 @@ class MainActivity : AppCompatActivity() {
         clearHoleSelection()
         holeCache = null
         holeCacheMesh = null
-        stopDxfPick()
 
         modelView.setMesh(mesh)
         modelView.setDisplayMode(displayMode)
@@ -1350,10 +1356,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.explode_measure_off, Toast.LENGTH_SHORT).show()
         }
         if (enabled && selectMode) setSelectMode(false)
-        if (enabled) {
-            stopDxfPick()
-            stopSheetPick()
-        }
+        if (enabled) stopAllPicks()
         measureMode = enabled
         setToolActive(toolMeasure, enabled)
         measureCard.visibility = if (enabled && currentMesh != null) View.VISIBLE else View.GONE
@@ -1521,7 +1524,7 @@ class MainActivity : AppCompatActivity() {
     private fun setSelectMode(enabled: Boolean) {
         val on = enabled && currentMesh != null
         if (on && measureMode) setMeasureMode(false)
-        if (on) stopDxfPick()
+        if (on) stopAllPicks()
         selectMode = on
         setToolActive(toolSelect, on)
         if (!on) setSelection(-1, -1) else updateSelectCard()
@@ -1968,6 +1971,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (measureMode) setMeasureMode(false)
+        stopAllPicks() // seçim gerçek geometri üzerinde yapılır
         explodeCard.visibility = View.VISIBLE
         if (explode == null) {
             executor.execute {
@@ -2112,8 +2116,11 @@ class MainActivity : AppCompatActivity() {
     private fun exportPartName(mesh: StepMesh, p: Int): String =
         mesh.partName(p, getString(R.string.part_fallback, p + 1))
 
-    private fun baseFileName(): String =
-        currentName.substringBeforeLast('.').ifBlank { "model" }
+    /** Kaydedilecek dosyaların adı: uzantısız; ZIP içinden açıldıysa arşiv adı atılır. */
+    private fun baseFileName(): String {
+        val own = Regex("^(.+) \\(.+\\.zip\\)$", RegexOption.IGNORE_CASE).find(currentName)?.groupValues?.get(1) ?: currentName
+        return own.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+"), "_").trim().ifBlank { "model" }
+    }
 
     private fun showExportDialog() {
         val mesh = currentMesh ?: return
@@ -2395,6 +2402,7 @@ class MainActivity : AppCompatActivity() {
         if (selectMode) setSelectMode(false)
         if (explodeFactor > 0f) closeExplode()
         clearHoleSelection()
+        stopAllPicks()
         dxfPickMode = true
         dxfSnackbar?.dismiss()
         val bar = Snackbar.make(findViewById(R.id.model_view), R.string.dxf_pick_hint, Snackbar.LENGTH_INDEFINITE)
@@ -2533,7 +2541,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val visible = partVisible.copyOf()
-        if (visible.none { it }) return
+        if (visible.none { it }) {
+            Toast.makeText(this, R.string.export_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
         showBusy(getString(R.string.drawing_busy))
         executor.execute {
             val bom = try {
@@ -2842,7 +2853,10 @@ class MainActivity : AppCompatActivity() {
             title = if (parts.size == mesh.partCount) getString(R.string.info_scope_all, mesh.partCount)
             else getString(R.string.info_scope_visible, parts.size, mesh.partCount)
         }
-        if (parts.isEmpty()) return
+        if (parts.isEmpty()) {
+            Toast.makeText(this, R.string.export_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
         CostDialog(
             context = this,
             mesh = mesh,
@@ -2933,11 +2947,14 @@ class MainActivity : AppCompatActivity() {
         }
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 20, 23, 28) }
 
-        // Başlık
+        // Başlık (uzun dosya adı ortadan kısaltılır)
         paint.textSize = 16f * d
-        val titleW = paint.measureText(title)
+        val name = android.text.TextUtils.ellipsize(
+            title, android.text.TextPaint(paint), bmp.width - 48 * d, android.text.TextUtils.TruncateAt.MIDDLE,
+        ).toString()
+        val titleW = paint.measureText(name)
         canvas.drawRoundRect(RectF(12 * d, 12 * d, 12 * d + titleW + 24 * d, 48 * d), 12 * d, 12 * d, bg)
-        canvas.drawText(title, 24 * d, 36 * d, paint)
+        canvas.drawText(name, 24 * d, 36 * d, paint)
 
         // Ölçüm
         if (text.isNotBlank()) {
@@ -3157,7 +3174,7 @@ class MainActivity : AppCompatActivity() {
         if (measureMode) setMeasureMode(false)
         if (selectMode) setSelectMode(false)
         if (explodeFactor > 0f) closeExplode()
-        stopDxfPick()
+        stopAllPicks()
         sheetPickMode = true
         sheetSnackbar?.dismiss()
         val bar = Snackbar.make(findViewById(R.id.model_view), R.string.sheet_pick_hint, Snackbar.LENGTH_INDEFINITE)
@@ -3250,8 +3267,8 @@ class MainActivity : AppCompatActivity() {
         if (currentMesh == null) return
         if (measureMode) setMeasureMode(false)
         if (selectMode) setSelectMode(false)
-        stopDxfPick()
-        pickSnackbar?.dismiss()
+        if (explodeFactor > 0f) closeExplode()
+        stopAllPicks()
         pickTarget = target
         val bar = Snackbar.make(findViewById(R.id.model_view), hint, Snackbar.LENGTH_INDEFINITE)
         bar.setAction(R.string.cancel) { }
@@ -3265,6 +3282,13 @@ class MainActivity : AppCompatActivity() {
         })
         pickSnackbar = bar
         bar.show()
+    }
+
+    /** Dokunarak seçim bekleyen bütün işler (not, kesit yüzeyi, DXF, sac) birbirini iptal eder. */
+    private fun stopAllPicks() {
+        stopPick()
+        stopDxfPick()
+        stopSheetPick()
     }
 
     private fun stopPick() {

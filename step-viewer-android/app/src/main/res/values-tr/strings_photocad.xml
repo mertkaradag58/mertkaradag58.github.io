@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fotoğraftan model (photocad) -->
 <resources>
-    <string name="pc_title">Fotoğraftan model</string>
-    <string name="pc_menu_entry">Fotoğraftan model (Beta)</string>
+    <string name="pc_title">Fotoğraftan / çizimden katı</string>
+    <string name="pc_menu_entry">Fotoğraf ya da çizimden katı (Beta)</string>
     <string name="pc_menu_method">Yöntemi değiştir</string>
     <string name="pc_menu_projects">Kayıtlı çizimler</string>
     <string name="pc_menu_help">Nasıl kullanılır</string>

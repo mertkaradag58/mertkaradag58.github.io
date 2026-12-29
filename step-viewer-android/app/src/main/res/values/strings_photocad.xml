@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fotoğraftan model (photocad) -->
 <resources>
-    <string name="pc_title">Photo to model</string>
-    <string name="pc_menu_entry">Photo to model (Beta)</string>
+    <string name="pc_title">Photo / drawing to solid</string>
+    <string name="pc_menu_entry">Solid from photo or drawing (Beta)</string>
     <string name="pc_menu_method">Change method</string>
     <string name="pc_menu_projects">Saved sketches</string>
     <string name="pc_menu_help">How to use</string>

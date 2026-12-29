@@ -30,13 +30,18 @@ jobs:
           mkdir -p foto
           cd step-viewer-android/app/src/main/cpp
           g++ -std=c++17 -O2 host_test/photo_vision_test.cpp photo_vision.cpp -o /tmp/pv -lpthread
+          g++ -std=c++17 -O2 host_test/photo_views_test.cpp photo_vision.cpp photo_views.cpp -o /tmp/pv3 -lpthread
           cd "$GITHUB_WORKSPACE"
+          PV_ONLY=1 /tmp/pv3 2 --part lbraket --dump foto; PV_ONLY=1 /tmp/pv3 2 --turned --part flans --dump foto
+          rm -f foto/*_duz.ppm
           for p in flans braket kucuk; do PV_FIELD=210 /tmp/pv 3 --part $p --dump foto > /dev/null || true; done
           pip install -q pillow
           python3 -c "
           import glob
           from PIL import Image
-          for f in glob.glob('foto/*_foto.ppm'): Image.open(f).save(f.replace('_foto.ppm','.jpg'), quality=92)"
+          for f in glob.glob('foto/*_foto.ppm'): Image.open(f).save(f.replace('_foto.ppm','.jpg'), quality=92)
+          for e in ('ust','on','yan','uc'):
+              for f in glob.glob('foto/*_'+e+'.ppm'): Image.open(f).save(f.replace('.ppm','.jpg'), quality=92)"
           ls foto/*.jpg
       - name: Android görüntüsünü indir
         timeout-minutes: 8

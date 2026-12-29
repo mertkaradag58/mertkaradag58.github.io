@@ -91,6 +91,7 @@ class HomeScreen(
         // Ana düğmeler
         val buttons = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
+            isBaselineAligned = false // uzun dillerde iki satıra inen düğme ötekini kaydırmasın
             setPadding(0, dp(20), 0, 0)
         }
         val open = MaterialButton(context).apply {
@@ -100,7 +101,7 @@ class HomeScreen(
             cornerRadius = dp(16)
             setOnClickListener { onOpenFile() }
         }
-        buttons.addView(open, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(10) })
+        buttons.addView(open, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { marginEnd = dp(10) })
         val folder = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = context.getString(R.string.home_add_folder)
             setIconResource(R.drawable.ic_folder_add)
@@ -108,7 +109,7 @@ class HomeScreen(
             cornerRadius = dp(16)
             setOnClickListener { onAddFolder() }
         }
-        buttons.addView(folder, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        buttons.addView(folder, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
         container.addView(buttons)
 
         // Fotoğraftan / teknik resimden model
@@ -287,7 +288,9 @@ class HomeScreen(
     /** Yalnız listeleri yeniden çizer (klasör önbelleği korunur). */
     fun redrawLists() = renderLists()
 
-    private fun matches(name: String) = query.isEmpty() || name.lowercase(Locale.getDefault()).contains(query.lowercase(Locale.getDefault()))
+    /** Türkçede "MIL" küçültülünce "mıl" olur: aramada iki küçültme de denenir. */
+    private fun matches(name: String) = query.isEmpty() ||
+        listOf(Locale.getDefault(), Locale.ROOT).any { name.lowercase(it).contains(query.lowercase(it)) }
 
     private fun renderLists() {
         listArea.removeAllViews()
@@ -338,7 +341,9 @@ class HomeScreen(
             }
         }
 
-        if (favs.isEmpty() && items.isEmpty() && folders.isEmpty()) {
+        if (query.isNotEmpty() && listArea.childCount == 0) {
+            listArea.addView(hintRow(context.getString(R.string.parts_no_match)))
+        } else if (favs.isEmpty() && items.isEmpty() && folders.isEmpty()) {
             listArea.addView(TextView(context).apply {
                 text = context.getString(R.string.home_empty_hint)
                 textSize = 13.5f
@@ -346,8 +351,6 @@ class HomeScreen(
                 setPadding(dp(4), dp(24), dp(4), 0)
                 gravity = Gravity.CENTER
             })
-        } else if (query.isNotEmpty() && listArea.childCount == 0) {
-            listArea.addView(hintRow(context.getString(R.string.parts_no_match)))
         }
     }
 
