@@ -415,6 +415,21 @@ class Measurement(val project: PhotoCadProject) {
         return o.toDoubleArray() to f.toDoubleArray()
     }
 
+    /**
+     * Teknik resme diş bilgisi: "çap:diş" listesi (diş 0 ise düz delik). Katıda yalnız matkap çapı
+     * bulunduğundan M6 (Ø5) gibi ölçüler çizimde düz delikten ancak böyle ayrılır.
+     */
+    fun threadHints(): String {
+        val m = LinkedHashMap<String, Double>()
+        shapes.drop(1).filter { it.circle }.forEach { s ->
+            val h = spec(s)
+            if (h.type == HoleSpec.IGNORE) return@forEach
+            val k = String.format(java.util.Locale.US, "%.3f", diameter(s))
+            m[k] = maxOf(m[k] ?: 0.0, if (h.type == HoleSpec.THREAD) h.thread else 0.0)
+        }
+        return m.entries.joinToString(";") { it.key + ":" + it.value }
+    }
+
     // -- Saklama -----------------------------------------------------------------------
 
     private fun arr(a: DoubleArray) = JSONArray().apply { a.forEach { put(it) } }

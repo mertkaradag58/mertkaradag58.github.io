@@ -888,6 +888,7 @@ class MeasureActivity : AppCompatActivity(), MeasureView.Listener {
             action = Intent.ACTION_VIEW
             data = uri(f)
             putExtra(MainActivity.EXTRA_OPEN_DRAWING, drawing)
+            putExtra(MainActivity.EXTRA_THREADS, data.threadHints())
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
     }

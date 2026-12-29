@@ -2102,6 +2102,35 @@ double RoundTo(double v, double s) { return s > 0 ? std::round(v / s) * s : v; }
 
 }  // namespace
 
+// 45 derecelik pahların uçları da yuvarlanır (20,03 x 45 yerine 20 x 45). Yatay / düşey komşu
+// kenarın verdiği ölçü değişmez; başka açıdaki kenarların açısı korunur.
+static void SnapBevels(FitLoop& l, double x0, double y0, double step) {
+  const size_t n = l.v.size() / 3;
+  if (l.circle || n < 3) return;
+  auto kind = [&](size_t i) {  // 0 başka, 1 yatay, 2 düşey, 3 pah
+    const size_t j = (i + 1) % n;
+    const double dx = std::fabs(l.v[3 * j] - l.v[3 * i]), dy = std::fabs(l.v[3 * j + 1] - l.v[3 * i + 1]);
+    if (std::fabs(l.v[3 * i + 2]) > 1e-9) return 0;
+    if (dy < 1e-6) return 1;
+    if (dx < 1e-6) return 2;
+    return std::fabs(dx - dy) < 2e-3 * std::max(dx, dy) && dx > 2 * step ? 3 : 0;
+  };
+  std::vector<int> k(n);
+  for (size_t i = 0; i < n; ++i) k[i] = kind(i);
+  std::vector<double> v = l.v;
+  for (size_t i = 0; i < n; ++i) {
+    const int a = k[(i + n - 1) % n], b = k[i];
+    if (a != 3 && b != 3) continue;
+    const int o = a == 3 ? b : a;
+    // Pahın öteki ucu da düz kenara bağlı olmalı, yoksa açı bozulur
+    const int far = a == 3 ? k[(i + n - 2) % n] : k[(i + 1) % n];
+    if ((o != 1 && o != 2) || (far != 1 && far != 2)) continue;
+    if (o == 1) v[3 * i] = x0 + RoundTo(l.v[3 * i] - x0, step);
+    if (o == 2) v[3 * i + 1] = y0 + RoundTo(l.v[3 * i + 1] - y0, step);
+  }
+  l.v = v;
+}
+
 // Yüzeydeki kör delik / kir gibi koyu lekeler zemine benzerse parçada tırtıklı bir "delik" görünür:
 // çok sayıda kısa doğru ve ortasına kadar giren girintiler. Böyle bir iz delik sayılmaz, çevresini
 // saran daire olarak önerilir (kullanıcı karar verir). Frezeli / kamalı delikler etkilenmez.
@@ -2491,6 +2520,8 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   x0 = y0 = 1e18;
   x1 = y1 = -1e18;
   Bounds(out.loops[0], x0, y0, x1, y1);
+  if (opt.roundStep > 0)
+    for (FitLoop& l : out.loops) SnapBevels(l, x0, y0, opt.roundStep);
   out.width = x1 - x0;
   out.heightMm = y1 - y0;
   out.ok = out.width > 0 && out.heightMm > 0;

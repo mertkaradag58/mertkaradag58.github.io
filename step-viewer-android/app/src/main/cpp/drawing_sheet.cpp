@@ -251,9 +251,34 @@ std::string WithTol(const DrawingSheetRequest& req, const std::string& key, cons
   return t.empty() ? text : text + " " + t;
 }
 
+// Yerel ayardan bağımsız ondalık sayı okur ("8.5").
+double ToNumber(const std::string& s) {
+  double v = 0, k = 0;
+  for (char c : s) {
+    if (c == '.') {
+      k = 1;
+    } else if (c >= '0' && c <= '9') {
+      if (k > 0) {
+        k *= 0.1;
+        v += k * (c - '0');
+      } else {
+        v = 10 * v + (c - '0');
+      }
+    }
+  }
+  return v;
+}
+
 // Matkap ya da diş dibi çapından metrik kaba diş (yoksa 0). Yalnız karışma ihtimali düşük çaplar;
 // Ø5 ve Ø14 geçiş deliği de olabildiğinden yalnız kör delikte diş sayılır.
-double ThreadOf(double d, bool through) {
+// hint: fotoğraftan modelde kullanıcının seçtiği dişler, "çap:diş;çap:diş" (diş 0: düz delik).
+double ThreadOf(double d, bool through, const std::string& hint = "") {
+  for (size_t i = 0; i < hint.size();) {
+    const size_t e = std::min(hint.find(';', i), hint.size()), c = hint.find(':', i);
+    if (c != std::string::npos && c < e && std::fabs(ToNumber(hint.substr(i, c - i)) - d) < 0.006)
+      return ToNumber(hint.substr(c + 1, e - c - 1));
+    i = e + 1;
+  }
   static const double tap[][3] = {
       {2.5, 2.459, 3}, {3.3, 3.242, 4}, {4.2, 4.134, 5}, {5.0, 4.917, 6}, {6.8, 6.647, 8}, {8.5, 8.376, 10},
       {10.2, 10.106, 12}, {14.0, 13.835, 16}, {17.5, 17.294, 20}, {21.0, 20.752, 24}, {26.5, 26.211, 30}};
@@ -818,6 +843,7 @@ struct Callout {
   double size = 0; // küçük ayrıntının boyu (ayrıntı görünüşüne aday; 0: değil)
   bool groove = false;
   int detail = 0;  // hangi ayrıntı görünüşünde (1..), 0: ana görünüş
+  double bx = NAN, by = NAN;  // karşı sütuna geçerse kullanılacak ok yeri (gruptaki en yakın delik)
 };
 
 struct PcdCircle {  // bölüm dairesi (eksen çizgisi)
@@ -1442,7 +1468,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         }
         if (!found)
           groups.push_back({a, h, {gp_XYZ(h.entry[0], h.entry[1], h.entry[2])},
-                            threads && h.cboreDiameter <= 0 ? ThreadOf(h.diameter, h.through) : 0});
+                            threads && h.cboreDiameter <= 0 ? ThreadOf(h.diameter, h.through, T(req, "threadhint")) : 0});
       }
       // Dişli deliklerde anma çapında 3/4 ince daire (ISO 6410)
       for (const HoleGroup& g : groups) {
@@ -1648,7 +1674,15 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
           const double dx = left ? bestP.X() - p.X() : p.X() - bestP.X();
           if (dx > 1e-6 || (std::fabs(dx) < 1e-6 && p.Y() > bestP.Y())) bestP = p;
         }
+        gp_Pnt2d otherP = bestP;
+        for (const gp_XYZ& c : g.centers) {
+          const gp_Pnt2d p = views[vi].P(c);
+          const double dx = left ? p.X() - otherP.X() : otherP.X() - p.X();
+          if (dx > 1e-6 || (std::fabs(dx) < 1e-6 && p.Y() > otherP.Y())) otherP = p;
+        }
         Callout co{vi, bestP.X(), bestP.Y(), lines};
+        co.bx = otherP.X();
+        co.by = otherP.Y();
         co.r = rr;
         co.side = left ? 1 : 0;
         co.key = ht.first;
@@ -1663,7 +1697,7 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         int vi;
         double w, l;
         int n;
-        gp_Pnt2d a;
+        gp_Pnt2d lo, hi;  // en soldaki ve en sağdaki uç yayının merkezi
       };
       std::vector<SlotGroup> slots;
       std::vector<std::pair<int, double>> skipLv;  // başka açıklamada verilen düz yüzler (yarık yanı, kanal)
@@ -1692,29 +1726,40 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
             skipLv.push_back({a, m.Dot(ruf[a]) - c.r});
             skipLv.push_back({a, m.Dot(ruf[a]) + c.r});
           }
-          // Ok ucu: yarığın üst uzun kenarının ortası
-          gp_Pnt2d a(p.X() - dv.Y() * c.r, p.Y() + dv.X() * c.r);
-          if (a.Y() < p.Y()) a = gp_Pnt2d(p.X() + dv.Y() * c.r, p.Y() - dv.X() * c.r);
+          // Ok, yarığın yazı tarafındaki uç yayına değer (düz kenara değerse çizgiyle çakışır)
+          gp_Pnt2d e0(p.X() - 0.5 * dist * dv.X(), p.Y() - 0.5 * dist * dv.Y()), e1(p.X() + 0.5 * dist * dv.X(), p.Y() + 0.5 * dist * dv.Y());
+          if (std::fabs(e0.X() - e1.X()) < 1e-3) {  // dik yarık: üstteki uç
+            if (e0.Y() > e1.Y()) e1 = e0;
+            e0 = e1;
+          } else if (e0.X() > e1.X()) {
+            std::swap(e0, e1);
+          }
           bool found = false;
           for (SlotGroup& s : slots) {
             if (s.vi == vi && std::fabs(s.w - 2 * c.r) < 0.02 && std::fabs(s.l - dist - 2 * c.r) < 0.02) {
               ++s.n;
-              if (a.X() > s.a.X()) s.a = a;
+              if (e0.X() < s.lo.X()) s.lo = e0;
+              if (e1.X() > s.hi.X()) s.hi = e1;
               found = true;
               break;
             }
           }
-          if (!found) slots.push_back({vi, 2 * c.r, dist + 2 * c.r, 1, a});
+          if (!found) slots.push_back({vi, 2 * c.r, dist + 2 * c.r, 1, e0, e1});
           break;
         }
       }
       for (const SlotGroup& s : slots) {
         char kb[64];
         std::snprintf(kb, sizeof(kb), "S%d:%.2f:%.2f", s.vi, s.w, s.l);
-        Callout co{s.vi, s.a.X(), s.a.Y(),
+        const bool left = 0.5 * (s.lo.X() + s.hi.X()) < 0.5 * (views[s.vi].x0 + views[s.vi].x1) - 1e-6;
+        const gp_Pnt2d &at = left ? s.lo : s.hi, &other = left ? s.hi : s.lo;
+        Callout co{s.vi, at.X(), at.Y(),
                    {WithTol(req, kb, (s.n > 1 ? std::to_string(s.n) + "× " : std::string()) + T(req, "W_slot", "kanal") + " " + Num(s.w, dec) + " × " + Num(s.l, dec))}};
         co.key = kb;
-        if (s.a.X() < 0.5 * (views[s.vi].x0 + views[s.vi].x1) - 1e-6) co.side = 1;
+        co.r = 0.5 * s.w;
+        co.bx = other.X();
+        co.by = other.Y();
+        co.side = left ? 1 : 0;
         callouts.push_back(co);
       }
 
@@ -2042,6 +2087,28 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
   const bool gdt = !req.assembly && req.dims && rotAxis < 0 && T(req, "gdt") == "1";
   const bool cutTrace = secView >= 0 && traceView >= 0 && views[traceView].used;
   const bool traceVertical = cutTrace && amap[traceView][secAxis].va == 0;
+
+  // Açıklama okları ölçü çizgilerini kesmesin: ölçüler bir yanda toplandıysa ve açıklama azsa
+  // hepsi boş yandaki sütuna geçer.
+  for (int vi = 0; vi < kViewCount; ++vi) {
+    int dimN[2] = {}, coN[2] = {};
+    for (const LinDim& d : lins)
+      if (d.view == vi && (d.side == kSideRight || d.side == kSideLeft)) ++dimN[d.side == kSideLeft];
+    for (const Callout& c : callouts)
+      if (c.view == vi) ++coN[c.side];
+    for (int sd = 0; sd < 2; ++sd) {
+      if (dimN[sd] == 0 || dimN[1 - sd] > 0 || coN[sd] == 0 || coN[0] + coN[1] > 5) continue;
+      for (Callout& c : callouts) {
+        if (c.view != vi || c.side != sd) continue;
+        c.side = 1 - sd;
+        if (!std::isnan(c.bx)) {
+          std::swap(c.ax, c.bx);
+          std::swap(c.ay, c.by);
+        }
+      }
+      break;
+    }
+  }
 
   // Kenardaki ölçüleri satırlara dağıtır: kısa ölçü içte, yazı ve oklar birbirine binmez.
   struct SideRows {
@@ -3079,11 +3146,12 @@ bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& res) {
         total += 2.5;
         for (const auto& l : c->lines) total += lineH(l);
       }
-      double nextY = std::max(yTop, std::min(yMid - total / 2, p.Y(cs.front()->ay) - 6));
+      // Delik ve çap okları eğik çıkar: merkez çizgisiyle çakışmaz
+      auto liftOf = [&](const Callout* c) { return c->r > 0 ? std::min(14.0, 5.0 + 0.71 * p.s * c->r) : 0.0; };
+      double nextY = std::max(yTop, std::min(yMid - total / 2, p.Y(cs.front()->ay) - 6 - liftOf(cs.front())));
       for (const Callout* c : cs) {
         double ax = p.X(c->ax), ay = p.Y(c->ay);
-        // Delik ve çap okları eğik çıkar: merkez çizgisiyle çakışmaz
-        const double lift = c->r > 0 ? std::min(14.0, 5.0 + 0.71 * p.s * c->r) : 0;
+        const double lift = liftOf(c);
         double ty = std::max(nextY + kLineH, ay - lift);
         double w = 0;
         for (const auto& l : c->lines) w = std::max(w, lineW(l));

@@ -330,6 +330,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[a], "--bomrows") && a + 1 < argc) bomRows = std::atoi(argv[++a]);
     else if (!std::strcmp(argv[a], "--nodims")) req.dims = false;
     else if (!std::strcmp(argv[a], "--gdt")) req.text["gdt"] = "1";
+    else if (!std::strcmp(argv[a], "--threads") && a + 1 < argc) req.text["threadhint"] = argv[++a];
   }
   Texts(req, part >= 0 ? "Parça " + std::to_string(part) : "Montaj");
   for (int p = 0; p < mesh.partCount(); ++p) {

@@ -834,11 +834,16 @@ class MainActivity : AppCompatActivity() {
     /** Fotoğraftan modelden "Teknik resim" ile gelindi: dosya açılınca teknik resim başlatılır. */
     private var drawingAfterLoad = false
 
+    /** Fotoğraftan modelde seçilen dişler ("çap:diş;..."); yalnız o dosya açıkken geçerlidir. */
+    private var threadHints = ""
+
     private fun handleIntent(intent: Intent?): Boolean {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let {
                 drawingAfterLoad = intent.getBooleanExtra(EXTRA_OPEN_DRAWING, false)
+                val free = !loading
                 loadModel(it, persist = true)
+                if (free) threadHints = intent.getStringExtra(EXTRA_THREADS).orEmpty()
                 return true
             }
         }
@@ -896,6 +901,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         loading = true
+        threadHints = ""
         val token = ++loadToken
         val name = displayName(uri)
         startProgress(getString(R.string.loading_file, name))
@@ -2641,6 +2647,7 @@ class MainActivity : AppCompatActivity() {
         t["rev"] = DrawingPrefs.revision
         t["revdesc"] = if (DrawingPrefs.revision.trim() in listOf("", "A", "0", "00")) getString(R.string.dw_rev_first) else ""
         t["threads"] = if (spec.threads) "1" else "0"
+        if (threadHints.isNotEmpty()) t["threadhint"] = threadHints
         t["details"] = if (spec.details) "1" else "0"
         t["gdt"] = if (spec.gdt) "1" else "0"
         for ((k, v) in spec.tolerances) t["tol:$k"] = v
@@ -3350,6 +3357,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         /** Açılan dosyanın teknik resmi hemen hazırlansın (fotoğraftan model ekranından). */
         const val EXTRA_OPEN_DRAWING = "open_drawing"
+        const val EXTRA_THREADS = "thread_hints"
         /** Bundan çok satırlı parça listesi montaj resmine sığmaz; ayrı sayfaya çıkar. */
         private const val BOM_ROWS_ON_SHEET = 16
         private const val MENU_INFO = 1
