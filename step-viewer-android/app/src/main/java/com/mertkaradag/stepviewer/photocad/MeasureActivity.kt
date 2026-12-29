@@ -884,11 +884,12 @@ class MeasureActivity : AppCompatActivity(), MeasureView.Listener {
     }
 
     private fun openInViewer(f: File, drawing: Boolean) {
+        val threads = data.threadHints()
         startActivity(Intent(this, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             data = uri(f)
             putExtra(MainActivity.EXTRA_OPEN_DRAWING, drawing)
-            putExtra(MainActivity.EXTRA_THREADS, data.threadHints())
+            putExtra(MainActivity.EXTRA_THREADS, threads)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         })
     }
