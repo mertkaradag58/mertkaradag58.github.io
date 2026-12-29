@@ -35,6 +35,9 @@ class MeasureView(context: Context) : View(context) {
         set(v) { field = v; fitted = false; invalidate() }
     var data: Measurement? = null
         set(v) { field = v; changed() }
+    /** Yalnız bulunan dış çizgiyi göster (çekim onayı); ölçü ve dokunma yok. */
+    var outlineOnly = false
+        set(v) { field = v; invalidate() }
     var mode = Mode.EDIT
         set(v) { field = v; invalidate() }
 
@@ -130,6 +133,7 @@ class MeasureView(context: Context) : View(context) {
         c.drawPath(outer, halo)
         line.color = accent; line.pathEffect = null
         c.drawPath(outer, line)
+        if (outlineOnly) return
         for (s in shapes.drop(1)) {
             val h = md.spec(s)
             val p = path(s)
@@ -179,7 +183,7 @@ class MeasureView(context: Context) : View(context) {
             c.drawLine(p[0], p[1], q[0], q[1], paint)
         }
         arrow(c, p, q); arrow(c, q, p)
-        val on = md.calTarget == target && md.calibrated
+        val on = md.isCalibrated(target)
         drawTag(c, Measurement.fmt(value), (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, if (on) 0xFF2FAE62.toInt() else 0xFF1D2433.toInt(), target, null)
     }
 
@@ -299,7 +303,7 @@ class MeasureView(context: Context) : View(context) {
             return
         }
         val md = data ?: return
-        if (md.shapes.isEmpty()) return
+        if (md.shapes.isEmpty() || outlineOnly) return
         tags.lastOrNull { RectF(it.rect).apply { inset(-8 * d, -10 * d) }.contains(x, y) }?.let { t ->
             if (t.target != null) listener?.onDimension(t.target) else t.shape?.let { listener?.onHole(it) }
             return

@@ -137,7 +137,7 @@ class FitShape(
  * Para ile ölçülmüş bir fotoğraf: çekim bilgisi, bulunan kontur, kullanıcının verdiği kalınlık,
  * kumpas ölçüsü ve delik tipleri. Proje klasöründe measure.json olarak saklanır.
  */
-class Measurement(val project: PhotoCadProject) {
+class Measurement(val project: PhotoCadProject, val dir: File = project.dir) {
     // Çekim
     var coinLabel = ""
     var coinCountry = ""
@@ -180,9 +180,20 @@ class Measurement(val project: PhotoCadProject) {
     var error = 0.0
 
     val calibrated: Boolean get() = calTarget.isNotEmpty() && calValue > 0
-    val thickness: Double get() = project.thickness
-    val photoFile: File get() = File(project.dir, "photo.jpg")
-    val rectFile: File get() = File(project.dir, "rect.jpg")
+    /** Görünüşe dik toplam ölçü. Birden çok fotoğrafta öteki görünüşlerden gelir ([span]). */
+    val thickness: Double get() = span ?: project.thickness
+    var span: Double? = null
+    /**
+     * Birden çok fotoğrafta mm -> piksel eşlemi (a, b, c, d, e, f): px = a x + b y + c, py = d x + e y + f.
+     * null: tek fotoğraf, eşlem çözümden gelir.
+     */
+    var affine: DoubleArray? = null
+    /** Kumpasla verilmiş toplam ölçüler (birden çok fotoğrafta). */
+    var fixed: Set<String> = emptySet()
+    val photoFile: File get() = File(dir, "photo.jpg")
+    val rectFile: File get() = File(dir, "rect.jpg")
+
+    fun isCalibrated(target: String) = target in fixed || (calibrated && calTarget == target)
 
     fun setCoin(c: Coins.Choice) {
         coinCountry = c.country; coinLabel = c.coin.label
@@ -328,12 +339,18 @@ class Measurement(val project: PhotoCadProject) {
 
     /** mm -> düzeltilmiş resim pikseli (masa düzleminde; çizim resmin üstüne böyle oturur). */
     fun toPixel(x: Double, y: Double): DoubleArray {
+        affine?.let { return doubleArrayOf(it[0] * x + it[1] * y + it[2], it[3] * x + it[4] * y + it[5]) }
         val m = meta!!
         val c = cos(rot); val s = sin(rot)
         return doubleArrayOf(m[VisionNative.M_FOOT_X] + (c * x - s * y) / scale, m[VisionNative.M_FOOT_Y] + (s * x + c * y) / scale)
     }
 
     fun toMm(px: Double, py: Double): DoubleArray {
+        affine?.let {
+            val det = it[0] * it[4] - it[1] * it[3]
+            val u = px - it[2]; val v = py - it[5]
+            return doubleArrayOf((it[4] * u - it[1] * v) / det, (it[0] * v - it[3] * u) / det)
+        }
         val m = meta!!
         val c = cos(rot); val s = sin(rot)
         val x = (px - m[VisionNative.M_FOOT_X]) * scale; val y = (py - m[VisionNative.M_FOOT_Y]) * scale
@@ -436,8 +453,18 @@ class Measurement(val project: PhotoCadProject) {
     private fun JSONObject.doubles(k: String): DoubleArray? =
         optJSONArray(k)?.let { a -> DoubleArray(a.length()) { a.optDouble(it, 0.0) } }
 
+    /** Birden çok fotoğrafın ortak çözümünden gelen şekiller; kullanıcının eklediği delikler katılır. */
+    fun adopt(list: List<FitShape>, w: Double, h: Double, depth: Double, map: DoubleArray, err: Double) {
+        val all = ArrayList(list)
+        added.forEachIndexed { i, a -> all.add(FitShape(ADDED + i, false, true, w / 2 + a[0], h / 2 + a[1], a[2] / 2)) }
+        shapes = all
+        width = w; height = h; span = depth; affine = map; error = err
+        scale = 1 / hypot(map[0], map[3]).coerceAtLeast(1e-9)
+    }
+
     fun save() {
         project.save()
+        dir.mkdirs()
         val o = JSONObject().apply {
             put("coin", coinLabel); put("country", coinCountry); put("coinD", coinDiameter); put("coinT", coinThickness)
             hint?.let { put("hint", arr(it)) }
@@ -450,18 +477,18 @@ class Measurement(val project: PhotoCadProject) {
             meta?.let { put("meta", arr(it)) }
             raw?.let { r -> put("raw", JSONArray().apply { r.forEach { put((it * 1000).roundToInt() / 1000.0) } }) }
         }
-        val tmp = File(project.dir, "measure.json.tmp")
+        val tmp = File(dir, "measure.json.tmp")
         tmp.writeText(o.toString())
-        tmp.renameTo(File(project.dir, "measure.json"))
+        tmp.renameTo(File(dir, "measure.json"))
     }
 
     companion object {
         const val ADDED = 1000
         const val DEFAULT_FOCAL = 0.78
 
-        fun load(project: PhotoCadProject): Measurement? = try {
-            val o = JSONObject(File(project.dir, "measure.json").readText())
-            Measurement(project).apply {
+        fun load(project: PhotoCadProject, dir: File = project.dir): Measurement? = try {
+            val o = JSONObject(File(dir, "measure.json").readText())
+            Measurement(project, dir).apply {
                 coinLabel = o.optString("coin"); coinCountry = o.optString("country")
                 coinDiameter = o.optDouble("coinD", 26.15); coinThickness = o.optDouble("coinT", 1.9)
                 hint = o.doubles("hint"); up = o.doubles("up"); focal = o.optDouble("focal", 0.0)

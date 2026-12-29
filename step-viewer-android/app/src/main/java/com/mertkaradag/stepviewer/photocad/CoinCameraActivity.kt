@@ -95,6 +95,9 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
     private var sizeClass = 0
     private var auto = true
     private var busy = false
+    /** Birden çok fotoğraflı parçada çekilen görünüşün projesi ve sırası; -1: tek fotoğraf. */
+    private var slotProject: PhotoCadProject? = null
+    private var slot = -1
 
     /** Çözümleme iş parçacığının okuduğu kılavuz (x, y, r; oran). */
     @Volatile private var guide = floatArrayOf(0.18f, 0.16f, 0.06f)
@@ -123,6 +126,11 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        slot = intent.getIntExtra(EXTRA_SLOT, -1)
+        if (slot >= 0) {
+            slotProject = intent.getStringExtra(PhotoCadActivity.EXTRA_PROJECT)?.let { PhotoCadProject.load(File(PhotoCadProject.root(this), it)) }
+            if (slotProject == null) { finish(); return }
+        }
         val p = getSharedPreferences("coin", MODE_PRIVATE)
         sizeClass = p.getInt("size", 0).coerceIn(0, 2)
         auto = p.getBoolean("auto", true)
@@ -130,6 +138,7 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         sensors = getSystemService(SENSOR_SERVICE) as SensorManager
         gravity = sensors.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         buildUi()
+        overlay.step = intent.getStringExtra(EXTRA_STEP) ?: ""
         applyChoice()
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCamera()
         else permission.launch(Manifest.permission.CAMERA)
@@ -480,8 +489,8 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         busy = true
         setText(R.string.cm_shooting, R.string.cm_shooting_note)
         shutter.ready = false
-        val project = PhotoCadProject.create(this)
-        val file = File(project.dir, "photo.jpg")
+        val project = slotProject ?: PhotoCadProject.create(this)
+        val file = shotFile(project)
         val t0 = SystemClock.elapsedRealtime()
         val l = live?.takeIf { it.found && t0 - liveAt < 600 }
         val g = guide
@@ -495,7 +504,7 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
                     openReview(project, hint, upAt(t0, t0 + 500), focal)
                 }
                 override fun onError(e: ImageCaptureException) {
-                    project.dir.deleteRecursively()
+                    discard(project)
                     busy = false
                     Toast.makeText(this@CoinCameraActivity, R.string.cm_shot_failed, Toast.LENGTH_LONG).show()
                 }
@@ -504,19 +513,39 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun useGallery(uri: Uri) {
-        val project = PhotoCadProject.create(this)
+        val project = slotProject ?: PhotoCadProject.create(this)
         try {
-            contentResolver.openInputStream(uri)!!.use { i -> File(project.dir, "photo.jpg").outputStream().use { i.copyTo(it) } }
+            val f = shotFile(project)
+            contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { i.copyTo(it) } }
         } catch (_: Exception) {
-            project.dir.deleteRecursively()
+            discard(project)
             Toast.makeText(this, R.string.pc_image_failed, Toast.LENGTH_LONG).show()
             return
         }
         openReview(project, null, null, 0.0)
     }
 
+    /** Çok fotoğraflı parçada her görünüş kendi klasöründe: v0, v1, v2. Yeni çekim öncekinin yerine geçer. */
+    private fun shotFile(project: PhotoCadProject): File =
+        if (slot < 0) File(project.dir, "photo.jpg") else File(MultiMeasure.dir(project, slot).apply { mkdirs() }, "photo.jpg")
+
+    private fun discard(project: PhotoCadProject) {
+        if (slot < 0) project.dir.deleteRecursively()
+    }
+
     private fun openReview(project: PhotoCadProject, hint: DoubleArray?, up: DoubleArray?, focal: Double) {
         val c = choice ?: return
+        if (slot >= 0) {
+            Measurement(project, MultiMeasure.dir(project, slot)).apply {
+                setCoin(c)
+                this.hint = hint; this.up = up; this.focal = focal
+                rectFile.delete()
+                save()
+            }
+            setResult(RESULT_OK)
+            finish()
+            return
+        }
         val m = Measurement(project)
         project.mode = PhotoCadNative.MODE_COIN
         project.name = getString(R.string.cm_default_name)
@@ -573,6 +602,8 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         /** Fotoğrafın kısa kenarının gördüğü genişlik (mm): küçük / orta / büyük parça. */
         val FIELD_MM = doubleArrayOf(210.0, 320.0, 470.0)
         const val TILT_OK = 4.5f
+        const val EXTRA_SLOT = "slot"
+        const val EXTRA_STEP = "step"
         private const val HOLD_MS = 900L
     }
 }

@@ -19,6 +19,9 @@ class GuideOverlay(context: Context) : View(context) {
 
     var coinLabel = ""
         set(v) { field = v; invalidate() }
+    /** Çok fotoğraflı çekimde hangi yüz: "2 / 3 · Ön yüz yukarıda". */
+    var step = ""
+        set(v) { field = v; invalidate() }
     /** Canlı bulunan para (yarıçap kısa kenar oranı); null: bulunamadı. */
     var found: FloatArray? = null
     var ready = false
@@ -68,6 +71,12 @@ class GuideOverlay(context: Context) : View(context) {
         }
         c.drawText(coinLabel, cx, cy + rr + 24 * d, text)
         found?.let { f -> if (!ready) c.drawCircle(f[0] * w, f[1] * h, f[2] * s, thin) }
+        if (step.isNotEmpty()) {
+            val tw = text.measureText(step) + 28 * d; val ty = t + 22 * d
+            fill.color = 0xCCE8650E.toInt()
+            c.drawRoundRect(RectF(w / 2 - tw / 2, ty - 15 * d, w / 2 + tw / 2, ty + 15 * d), 15 * d, 15 * d, fill)
+            c.drawText(step, w / 2, ty - (text.ascent() + text.descent()) / 2, text)
+        }
         // Su terazisi
         if (tiltKnown) {
             val lx = w - 40 * d; val ly = 40 * d; val lr = 24 * d
