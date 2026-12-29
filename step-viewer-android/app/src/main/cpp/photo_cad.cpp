@@ -1,6 +1,7 @@
 #include "photo_cad.h"
 
 #include <BRepAlgoAPI_Common.hxx>
+#include <BRepAlgoAPI_Cut.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_MakeEdge.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
@@ -8,6 +9,8 @@
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepCheck_Analyzer.hxx>
 #include <BRepGProp.hxx>
+#include <BRepPrimAPI_MakeCone.hxx>
+#include <BRepPrimAPI_MakeCylinder.hxx>
 #include <BRepPrimAPI_MakePrism.hxx>
 #include <BRepPrimAPI_MakeRevol.hxx>
 #include <BRep_Builder.hxx>
@@ -28,6 +31,7 @@
 #include <TopoDS.hxx>
 #include <TopoDS_Compound.hxx>
 #include <TopoDS_Iterator.hxx>
+#include <TopTools_ListOfShape.hxx>
 #include <XCAFDoc_DocumentTool.hxx>
 #include <XCAFDoc_ShapeTool.hxx>
 #include <gp_Ax3.hxx>
@@ -36,6 +40,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <functional>
 #include <limits>
 
@@ -57,6 +62,15 @@ bool DecodeSketch(const double* d, size_t n, Sketch& out) {
       loop.cy = d[i + 1];
       loop.r = d[i + 2];
       i += 3;
+    } else if (type == 2) {
+      if (i >= n) return false;
+      const size_t pc = static_cast<size_t>(d[i++]);
+      if (i + 3 * pc > n) return false;
+      for (size_t k = 0; k < pc; ++k, i += 3) {
+        loop.pts.push_back(d[i]);
+        loop.pts.push_back(d[i + 1]);
+        loop.bulge.push_back(d[i + 2]);
+      }
     } else {
       if (i >= n) return false;
       const size_t pc = static_cast<size_t>(d[i++]);
@@ -69,7 +83,54 @@ bool DecodeSketch(const double* d, size_t n, Sketch& out) {
   return !out.empty();
 }
 
+std::vector<HoleFeature> DecodeFeatures(const double* d, size_t n) {
+  std::vector<HoleFeature> out;
+  for (size_t i = 0; i + 7 <= n; i += 7) {
+    HoleFeature f;
+    f.depth = d[i];
+    f.boreD = d[i + 1];
+    f.boreDepth = d[i + 2];
+    f.sinkD = d[i + 3];
+    f.sinkAngle = d[i + 4] > 10 && d[i + 4] < 170 ? d[i + 4] : 90;
+    f.tip = d[i + 5] > 0.5;
+    f.thread = d[i + 6];
+    out.push_back(f);
+  }
+  return out;
+}
+
 namespace {
+
+// Bulge'lı kenarın yay merkezi ve yarıçapı.
+void BulgeArc(double ax, double ay, double bx, double by, double b, double& cx, double& cy, double& r) {
+  const double th = 4 * std::atan(b), c = std::hypot(bx - ax, by - ay);
+  const double R = c / (2 * std::sin(th / 2)), h = R * std::cos(th / 2);
+  cx = 0.5 * (ax + bx) - h * (by - ay) / c;
+  cy = 0.5 * (ay + by) + h * (bx - ax) / c;
+  r = std::fabs(R);
+}
+
+// Yayları kısa kirişlere bölerek düz çokgen (alan, kutu ve kesişme denetimi için).
+std::vector<double> Flatten(const std::vector<double>& p, const std::vector<double>& b) {
+  if (b.empty()) return p;
+  std::vector<double> o;
+  const size_t n = p.size() / 2;
+  for (size_t i = 0; i < n; ++i) {
+    const size_t j = (i + 1) % n;
+    o.push_back(p[2 * i]);
+    o.push_back(p[2 * i + 1]);
+    if (std::fabs(b[i]) < 1e-9 || std::hypot(p[2 * j] - p[2 * i], p[2 * j + 1] - p[2 * i + 1]) < 1e-9) continue;
+    double cx, cy, r;
+    BulgeArc(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], b[i], cx, cy, r);
+    const double th = 4 * std::atan(b[i]), t0 = std::atan2(p[2 * i + 1] - cy, p[2 * i] - cx);
+    const int k = std::max(2, static_cast<int>(std::ceil(std::fabs(th) / (M_PI / 36))));
+    for (int q = 1; q < k; ++q) {
+      o.push_back(cx + r * std::cos(t0 + th * q / k));
+      o.push_back(cy + r * std::sin(t0 + th * q / k));
+    }
+  }
+  return o;
+}
 
 // 2B taslağın yerleştirileceği düzlem: (u, v) -> origin + u*U + v*V
 struct Placement {
@@ -103,7 +164,8 @@ Box2 OuterBox(const Sketch& s) {
     b.Add(o.cx - o.r, o.cy - o.r);
     b.Add(o.cx + o.r, o.cy + o.r);
   } else {
-    for (size_t i = 0; i + 1 < o.pts.size(); i += 2) b.Add(o.pts[i], o.pts[i + 1]);
+    const std::vector<double> p = Flatten(o.pts, o.bulge);
+    for (size_t i = 0; i + 1 < p.size(); i += 2) b.Add(p[i], p[i + 1]);
   }
   return b;
 }
@@ -136,28 +198,41 @@ double SignedArea(const std::vector<double>& p) {
   return a / 2;
 }
 
-// Ardışık çakışan noktaları atar; ccw istenen yöne çevirir.
-std::vector<double> CleanPolygon(const std::vector<double>& in, bool ccw) {
-  std::vector<double> p;
+// Ardışık çakışan noktaları atar; ccw istenen yöne çevirir (bulge varsa birlikte).
+std::vector<double> CleanPolygon(const std::vector<double>& in, bool ccw, std::vector<double>* bulge) {
+  std::vector<double> p, b;
+  const bool arcs = bulge != nullptr && bulge->size() * 2 == in.size();
   const double eps = 1e-4;
   for (size_t i = 0; i + 1 < in.size(); i += 2) {
-    if (!p.empty() && std::hypot(in[i] - p[p.size() - 2], in[i + 1] - p.back()) < eps) continue;
+    const double bi = arcs ? (*bulge)[i / 2] : 0;
+    if (!p.empty() && std::hypot(in[i] - p[p.size() - 2], in[i + 1] - p.back()) < eps) {
+      b.back() = bi;
+      continue;
+    }
     p.push_back(in[i]);
     p.push_back(in[i + 1]);
+    b.push_back(bi);
   }
   while (p.size() >= 4 && std::hypot(p[0] - p[p.size() - 2], p[1] - p.back()) < eps) {
     p.pop_back();
     p.pop_back();
+    b.pop_back();
   }
-  if (p.size() < 6) return {};
-  if ((SignedArea(p) > 0) != ccw) {
-    std::vector<double> r;
-    for (size_t i = p.size(); i >= 2; i -= 2) {
-      r.push_back(p[i - 2]);
-      r.push_back(p[i - 1]);
+  const bool curved = std::any_of(b.begin(), b.end(), [](double v) { return std::fabs(v) > 1e-6; });
+  if (p.size() < (curved ? 4u : 6u)) return {};
+  if ((SignedArea(Flatten(p, b)) > 0) != ccw) {
+    std::vector<double> r, rb;
+    const size_t n = p.size() / 2;
+    for (size_t k = 0; k < n; ++k) {
+      const size_t i = n - 1 - k;
+      r.push_back(p[2 * i]);
+      r.push_back(p[2 * i + 1]);
+      rb.push_back(-b[(i + n - 1) % n]);  // ters dolaşımda i -> i-1 kenarı
     }
     p.swap(r);
+    b.swap(rb);
   }
+  if (bulge != nullptr) *bulge = curved ? b : std::vector<double>();
   return p;
 }
 
@@ -195,8 +270,34 @@ bool MakeLoopWire(const SketchLoop& l, const Placement& pl, bool outer, TopoDS_W
     if (!outer) wire.Reverse();
     return true;
   }
-  const std::vector<double> p = CleanPolygon(l.pts, outer);
-  if (p.empty() || SelfIntersects(p)) return false;
+  std::vector<double> bulge = l.bulge;
+  const std::vector<double> p = CleanPolygon(l.pts, outer, &bulge);
+  if (p.empty() || SelfIntersects(Flatten(p, bulge))) return false;
+  if (!bulge.empty()) {
+    BRepBuilderAPI_MakeWire mw;
+    const size_t n = p.size() / 2;
+    std::vector<TopoDS_Vertex> vs(n);
+    BRep_Builder bb;
+    for (size_t i = 0; i < n; ++i) bb.MakeVertex(vs[i], pl.Map(p[2 * i], p[2 * i + 1]), 1e-5);
+    for (size_t i = 0; i < n; ++i) {
+      const size_t j = (i + 1) % n;
+      if (std::fabs(bulge[i]) < 1e-6) {
+        BRepBuilderAPI_MakeEdge me(vs[i], vs[j]);
+        if (!me.IsDone()) return false;
+        mw.Add(me.Edge());
+        continue;
+      }
+      double cx, cy, r;
+      BulgeArc(p[2 * i], p[2 * i + 1], p[2 * j], p[2 * j + 1], bulge[i], cx, cy, r);
+      const gp_Dir axis = bulge[i] > 0 ? pl.Normal() : -pl.Normal();
+      BRepBuilderAPI_MakeEdge me(gp_Circ(gp_Ax2(pl.Map(cx, cy), axis, pl.u), r), vs[i], vs[j]);
+      if (!me.IsDone()) return false;
+      mw.Add(me.Edge());
+    }
+    if (!mw.IsDone()) return false;
+    wire = mw.Wire();
+    return true;
+  }
   BRepBuilderAPI_MakePolygon poly;
   for (size_t i = 0; i + 1 < p.size(); i += 2) poly.Add(pl.Map(p[i], p[i + 1]));
   poly.Close();
@@ -248,6 +349,52 @@ TopoDS_Shape Prism(const TopoDS_Face& f, const gp_Vec& v) {
   return mp.IsDone() ? mp.Shape() : TopoDS_Shape();
 }
 
+// Kör delik, fatura, havşa ve cep için oyma katıları (üst yüz z = h).
+void AddHoleTools(const SketchLoop& l, const HoleFeature& f, double h, TopTools_ListOfShape& tools) {
+  const bool blind = f.depth > 0 && f.depth < h - 1e-6;
+  const double up = 1.0;  // üst yüzden taşma: eş düzlemli yüzlerden kaçınır
+  if (!l.circle) {
+    if (!blind) return;
+    Placement p{gp_Pnt(0, 0, h - f.depth), gp::DX(), gp::DY()};
+    Sketch s(1, l);
+    TopoDS_Face face;
+    std::string err;
+    if (!MakeSketchFace(s, p, false, face, err)) return;
+    const TopoDS_Shape t = Prism(face, gp_Vec(0, 0, f.depth + up));
+    if (!t.IsNull()) tools.Append(t);
+    return;
+  }
+  if (l.r <= 1e-3) return;
+  auto cyl = [&](double r, double depth) {
+    const gp_Ax2 ax(gp_Pnt(l.cx, l.cy, h + up), -gp::DZ());
+    BRepPrimAPI_MakeCylinder mk(ax, r, depth + up);
+    mk.Build();
+    if (mk.IsDone()) tools.Append(mk.Shape());
+  };
+  if (blind) {
+    cyl(l.r, f.depth);
+    const double tip = l.r / std::tan(59.0 * M_PI / 180.0);
+    if (f.tip && f.depth + tip < h - 1e-3) {
+      BRepPrimAPI_MakeCone mk(gp_Ax2(gp_Pnt(l.cx, l.cy, h - f.depth), -gp::DZ()), l.r, 0, tip);
+      mk.Build();
+      if (mk.IsDone()) tools.Append(mk.Shape());
+    }
+  }
+  if (f.boreD > 2 * l.r + 1e-3 && f.boreDepth > 0) cyl(0.5 * f.boreD, std::min(f.boreDepth, h));
+  if (f.sinkD > 2 * l.r + 1e-3) {
+    const double t = std::tan(0.5 * f.sinkAngle * M_PI / 180.0);
+    double r1 = 0.5 * f.sinkD, r0 = l.r, dz = (r1 - r0) / t;
+    if (dz > h) {  // saca havşa: koni saç kalınlığında kesilir
+      dz = h;
+      r0 = r1 - dz * t;
+    }
+    // Koni üst yüzden biraz yukarı uzatılır (aynı açıyla)
+    BRepPrimAPI_MakeCone mk(gp_Ax2(gp_Pnt(l.cx, l.cy, h + up), -gp::DZ()), r1 + up * t, r0, dz + up);
+    mk.Build();
+    if (mk.IsDone()) tools.Append(mk.Shape());
+  }
+}
+
 bool WriteStep(const TopoDS_Shape& shape, const std::string& path, const std::string& name) {
   Handle(TDocStd_Document) doc = new TDocStd_Document("BinXCAF");
   Handle(XCAFDoc_ShapeTool) tool = XCAFDoc_DocumentTool::ShapeTool(doc->Main());
@@ -264,7 +411,8 @@ bool WriteStep(const TopoDS_Shape& shape, const std::string& path, const std::st
 
 PhotoCadResult BuildPhotoSolid(PhotoCadMode mode, const Sketch& aIn, const Sketch& bIn,
                                double param, int axis, const std::string& outPath,
-                               const std::string& name, const Sketch& cIn, int flags) {
+                               const std::string& name, const Sketch& cIn, int flags,
+                               const std::vector<HoleFeature>& features) {
   PhotoCadResult res;
   try {
     const Sketch a = Normalized(aIn);
@@ -283,11 +431,39 @@ PhotoCadResult BuildPhotoSolid(PhotoCadMode mode, const Sketch& aIn, const Sketc
       }
       Placement top{gp_Pnt(0, 0, 0), gp::DX(), gp::DY()};
       TopoDS_Face f;
-      if (!MakeSketchFace(a, top, true, f, err)) {
+      // Boydan boya olanlar yüzün deliği; kör delik ve cepler sonradan oyulur
+      Sketch through;
+      for (size_t i = 0; i < a.size(); ++i) {
+        const double d = i < features.size() ? features[i].depth : 0;
+        if (i == 0 || d <= 0 || d >= param - 1e-6) through.push_back(a[i]);
+      }
+      if (!MakeSketchFace(through, top, true, f, err)) {
         res.error = err;
         return res;
       }
       shape = Prism(f, gp_Vec(0, 0, param));
+      TopTools_ListOfShape tools;
+      for (size_t i = 1; i < a.size() && i < features.size(); ++i) AddHoleTools(a[i], features[i], param, tools);
+      if (!tools.IsEmpty() && !shape.IsNull()) {
+        TopTools_ListOfShape args;
+        args.Append(shape);
+        BRepAlgoAPI_Cut cut;
+        cut.SetArguments(args);
+        cut.SetTools(tools);
+        cut.Build();
+        if (!cut.IsDone()) {
+          res.error = "build_failed";
+          return res;
+        }
+        shape = cut.Shape();
+        // Tek katılı bileşiği aç
+        TopExp_Explorer sx(shape, TopAbs_SOLID);
+        if (sx.More()) {
+          const TopoDS_Shape one = sx.Current();
+          sx.Next();
+          if (!sx.More()) shape = one;
+        }
+      }
     } else if (mode == PhotoCadMode::TwoView) {
       const Sketch b = Normalized(bIn);
       const Box2 bb = OuterBox(b);
@@ -444,6 +620,123 @@ PhotoCadResult BuildPhotoSolid(PhotoCadMode mode, const Sketch& aIn, const Sketc
     res.error = "build_failed";
   }
   return res;
+}
+
+bool WriteSketchDxf(const Sketch& in, const std::vector<HoleFeature>& features, const std::string& path) {
+  if (in.empty()) return false;
+  const Sketch s = Normalized(in);
+  const Box2 box = OuterBox(s);
+  if (!box.Valid()) return false;
+  std::string o;
+  char buf[96];
+  auto code = [&](int c, const char* v) {
+    std::snprintf(buf, sizeof buf, "%3d\r\n%s\r\n", c, v);
+    o += buf;
+  };
+  auto num = [&](int c, double v) {
+    std::snprintf(buf, sizeof buf, "%3d\r\n%.6f\r\n", c, std::fabs(v) < 5e-7 ? 0.0 : v);
+    o += buf;
+  };
+  auto integer = [&](int c, int v) {
+    std::snprintf(buf, sizeof buf, "%3d\r\n%6d\r\n", c, v);
+    o += buf;
+  };
+  code(0, "SECTION");
+  code(2, "HEADER");
+  code(9, "$ACADVER");
+  code(1, "AC1009");
+  code(9, "$INSUNITS");
+  integer(70, 4);
+  code(9, "$MEASUREMENT");
+  integer(70, 1);
+  code(9, "$EXTMIN");
+  num(10, box.minX);
+  num(20, box.minY);
+  num(30, 0);
+  code(9, "$EXTMAX");
+  num(10, box.maxX);
+  num(20, box.maxY);
+  num(30, 0);
+  code(0, "ENDSEC");
+  code(0, "SECTION");
+  code(2, "TABLES");
+  code(0, "TABLE");
+  code(2, "LTYPE");
+  integer(70, 1);
+  code(0, "LTYPE");
+  code(2, "CONTINUOUS");
+  integer(70, 0);
+  code(3, "Solid line");
+  integer(72, 65);
+  integer(73, 0);
+  num(40, 0);
+  code(0, "ENDTAB");
+  code(0, "TABLE");
+  code(2, "LAYER");
+  integer(70, 3);
+  const struct {
+    const char* n;
+    int c;
+  } layers[] = {{"0", 7}, {"KESIM", 7}, {"ISARET", 1}};
+  for (const auto& l : layers) {
+    code(0, "LAYER");
+    code(2, l.n);
+    integer(70, 0);
+    integer(62, l.c);
+    code(6, "CONTINUOUS");
+  }
+  code(0, "ENDTAB");
+  code(0, "ENDSEC");
+  code(0, "SECTION");
+  code(2, "ENTITIES");
+  auto circle = [&](double x, double y, double r, const char* layer) {
+    code(0, "CIRCLE");
+    code(8, layer);
+    num(10, x);
+    num(20, y);
+    num(30, 0);
+    num(40, r);
+  };
+  for (size_t i = 0; i < s.size(); ++i) {
+    const SketchLoop& l = s[i];
+    const HoleFeature f = i < features.size() ? features[i] : HoleFeature();
+    const char* layer = i > 0 && f.depth > 0 ? "ISARET" : "KESIM";
+    if (l.circle) {
+      circle(l.cx, l.cy, l.r, layer);
+      if (i > 0) {
+        if (f.boreD > 2 * l.r) circle(l.cx, l.cy, f.boreD / 2, "ISARET");
+        if (f.sinkD > 2 * l.r) circle(l.cx, l.cy, f.sinkD / 2, "ISARET");
+        if (f.thread > 2 * l.r) circle(l.cx, l.cy, f.thread / 2, "ISARET");
+      }
+      continue;
+    }
+    std::vector<double> b = l.bulge;
+    const std::vector<double> p = CleanPolygon(l.pts, true, &b);
+    if (p.empty()) return false;
+    code(0, "POLYLINE");
+    code(8, layer);
+    integer(66, 1);
+    num(10, 0);
+    num(20, 0);
+    num(30, 0);
+    integer(70, 1);
+    for (size_t k = 0; k + 1 < p.size(); k += 2) {
+      code(0, "VERTEX");
+      code(8, layer);
+      num(10, p[k]);
+      num(20, p[k + 1]);
+      num(30, 0);
+      if (!b.empty() && std::fabs(b[k / 2]) > 1e-9) num(42, b[k / 2]);
+    }
+    code(0, "SEQEND");
+    code(8, layer);
+  }
+  code(0, "ENDSEC");
+  code(0, "EOF");
+  FILE* fp = std::fopen(path.c_str(), "wb");
+  if (fp == nullptr) return false;
+  const bool ok = std::fwrite(o.data(), 1, o.size(), fp) == o.size();
+  return std::fclose(fp) == 0 && ok;
 }
 
 }  // namespace stepviewer
