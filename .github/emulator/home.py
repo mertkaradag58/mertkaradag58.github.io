@@ -10,14 +10,14 @@ def set_pro(on):
 def home(name, pro=False):
     set_pro(pro)
     adb("logcat", "-c")
-    sh(f"am start -W -n {PKG}/{CLS}MainActivity")
+    sh(f"am start -W -n {PKG}/.MainActivity")
     time.sleep(2)
     shot(name)
     crash(name)
 
 
 set_pro(True)
-sh(f"am start -W -n {PKG}/{CLS}MainActivity")
+sh(f"am start -W -n {PKG}/.MainActivity")
 time.sleep(6)
 tap("Geç", 3, 2)
 home("pro_yok")
