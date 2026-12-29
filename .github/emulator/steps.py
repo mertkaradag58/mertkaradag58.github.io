@@ -1,3 +1,4 @@
+# Son sürüm denemesi: 1.5.0
 sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1")
 time.sleep(8)
 shot("ana")
