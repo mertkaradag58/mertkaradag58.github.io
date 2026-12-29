@@ -171,7 +171,7 @@ class DrawingSheet(
             }
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             color = Color.BLACK
             typeface = Typeface.SANS_SERIF
         }
@@ -189,9 +189,12 @@ class DrawingSheet(
     private fun drawText(c: Canvas, t: TextItem) {
         val p = if (t.bold) Paints.bold else Paints.text
         // ISO yazı yüksekliği = büyük harf yüksekliği; Paint.textSize ≈ em
-        p.textSize = t.h / 0.72f
+        // Kâğıt birimi mm olduğu için yazı çok küçük kalır ve Android harf aralıklarını yuvarlar.
+        // Bu yüzden yazı K kat büyük ölçülür, tuval aynı oranda küçültülür.
+        val k = TEXT_K
+        p.textSize = t.h / 0.72f * k
         p.textScaleX = 1f
-        val w = p.measureText(t.text)
+        val w = p.measureText(t.text) / k
         if (t.maxW > 0f && w > t.maxW) p.textScaleX = t.maxW / w
         p.textAlign = when (t.ha) {
             1 -> Paint.Align.CENTER
@@ -203,15 +206,17 @@ class DrawingSheet(
             2 -> t.h
             else -> 0f
         }
-        if (t.angle != 0f) {
-            c.save()
-            c.rotate(-t.angle, t.x, t.y)
-            c.drawText(t.text, t.x, t.y + dy, p)
-            c.restore()
-        } else {
-            c.drawText(t.text, t.x, t.y + dy, p)
-        }
+        c.save()
+        c.translate(t.x, t.y)
+        if (t.angle != 0f) c.rotate(-t.angle)
+        c.scale(1f / k, 1f / k)
+        c.drawText(t.text, 0f, dy * k, p)
+        c.restore()
         p.textScaleX = 1f
+    }
+
+    private companion object {
+        const val TEXT_K = 20f
     }
 }
 
