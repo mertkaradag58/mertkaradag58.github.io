@@ -2169,6 +2169,45 @@ static bool RaggedToCircle(FitLoop& l, double partSize) {
   return true;
 }
 
+// Deliğin yarısından çoğu tek bir çemberin üstündeyse ve kalanı bu çemberin içine giriyorsa
+// (gölge ya da taban ışığı) delik yuvarlaktır. D delik ve kama yuvası bu koşula girmez.
+static bool MostlyCircle(FitLoop& l) {
+  const size_t n = l.v.size() / 3;
+  if (l.circle || l.inner || n < 5) return false;
+  struct Arc { double cx, cy, r, a; };
+  std::vector<Arc> arcs;
+  for (size_t i = 0; i < n; ++i) {
+    const double b = l.v[3 * i + 2];
+    if (std::fabs(b) < 0.05) continue;
+    const size_t j = (i + 1) % n;
+    const double ax = l.v[3 * i], ay = l.v[3 * i + 1];
+    const double dx = l.v[3 * j] - ax, dy = l.v[3 * j + 1] - ay;
+    const double c = std::hypot(dx, dy);
+    if (c < 1e-9) continue;
+    const double k = (1 - b * b) / (4 * b);
+    arcs.push_back({ax + 0.5 * dx - k * dy, ay + 0.5 * dy + k * dx,
+                    c * (1 + b * b) / (4 * std::fabs(b)), 4 * std::atan(std::fabs(b))});
+  }
+  for (const Arc& g : arcs) {
+    double sum = 0;
+    for (const Arc& o : arcs)
+      if (std::hypot(o.cx - g.cx, o.cy - g.cy) < 0.06 * g.r && std::fabs(o.r - g.r) < 0.06 * g.r) sum += o.a;
+    if (sum < 3.3) continue;
+    bool inside = true;
+    for (size_t i = 0; i < n && inside; ++i)
+      inside = std::hypot(l.v[3 * i] - g.cx, l.v[3 * i + 1] - g.cy) < 1.05 * g.r;
+    if (!inside) continue;
+    const double cx = g.cx, cy = g.cy, r = g.r;
+    l.circle = l.inner = true;
+    l.cx = cx;
+    l.cy = cy;
+    l.r = r;
+    l.v.clear();
+    return true;
+  }
+  return false;
+}
+
 FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   FitResult out;
   if (loops.empty()) return out;
@@ -2514,7 +2553,7 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   for (const FittedLoop& L : F) {
     FitLoop l = ToVertices(L);
     l.src = L.src;
-    if (L.hole) RaggedToCircle(l, size);
+    if (L.hole && !MostlyCircle(l)) RaggedToCircle(l, size);
     if (l.circle || l.v.size() >= 6) out.loops.push_back(std::move(l));
   }
   if (out.loops.empty() || out.loops[0].inner) return out;

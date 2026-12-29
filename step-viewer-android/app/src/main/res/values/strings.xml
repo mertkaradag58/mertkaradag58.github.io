@@ -63,6 +63,7 @@
     <!-- Menü -->
     <string name="menu_model_info">Model info</string>
     <string name="menu_share">Share image</string>
+    <string name="drawing_share">Share</string>
     <string name="menu_about">About and licenses</string>
     <string name="menu_privacy">Privacy options</string>
     <string name="menu_remove_ads">Remove ads</string>

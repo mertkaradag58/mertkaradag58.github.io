@@ -64,10 +64,10 @@ if tap("Tamam", 3, 8):
 shot("resim")
 crash("resim")
 
-for pid, photo, t in (("p2", "foto/braket_2.jpg", "5"), ("p3", "foto/kucuk_1.jpg", "8")):
+for pid, photo, t in (("p2", "foto/braket_2.jpg", "5"), ("p3", "foto/kucuk_1.jpg", "15")):
     project(pid, photo)
     measure(pid)
-    if not find("Tamam", 12):
+    if not find("Tamam", 40):
         shot(pid + "_uyari")
         tap("Bununla devam et", 1, 2)
     type_in(0, t)

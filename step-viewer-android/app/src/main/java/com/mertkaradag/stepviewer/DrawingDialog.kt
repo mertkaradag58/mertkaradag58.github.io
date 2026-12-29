@@ -336,7 +336,7 @@ class DrawingViewer(
         }
         bottom.addView(action(R.string.drawing_pdf, R.drawable.ic_save) { whenAllReady(onSavePdf) })
         bottom.addView(action(R.string.drawing_dxf, R.drawable.ic_download) { whenAllReady(onSaveDxf) })
-        bottom.addView(action(R.string.menu_share, R.drawable.ic_share) { whenAllReady(onSharePdf) })
+        bottom.addView(action(R.string.drawing_share, R.drawable.ic_share) { whenAllReady(onSharePdf) })
         root.addView(bottom)
 
         prevBtn.setOnClickListener { go(current - 1) }

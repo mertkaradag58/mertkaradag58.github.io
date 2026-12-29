@@ -49,6 +49,7 @@
     <string name="free_orbit_off">Prato giratório: o modelo fica sempre em pé.</string>
     <string name="menu_model_info">Informações do modelo</string>
     <string name="menu_share">Compartilhar imagem</string>
+    <string name="drawing_share">Enviar</string>
     <string name="menu_about">Sobre e licenças</string>
     <string name="menu_privacy">Opções de privacidade</string>
     <string name="menu_remove_ads">Remover anúncios</string>

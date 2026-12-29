@@ -49,6 +49,7 @@
     <string name="free_orbit_off">Поворотный стол: модель остаётся вертикальной.</string>
     <string name="menu_model_info">Сведения о модели</string>
     <string name="menu_share">Поделиться изображением</string>
+    <string name="drawing_share">Отправить</string>
     <string name="menu_about">О приложении и лицензии</string>
     <string name="menu_privacy">Настройки конфиденциальности</string>
     <string name="menu_remove_ads">Убрать рекламу</string>

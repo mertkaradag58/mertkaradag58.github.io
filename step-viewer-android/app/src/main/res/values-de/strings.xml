@@ -49,6 +49,7 @@
     <string name="free_orbit_off">Drehteller: Das Modell bleibt aufrecht.</string>
     <string name="menu_model_info">Modellinfo</string>
     <string name="menu_share">Bild teilen</string>
+    <string name="drawing_share">Teilen</string>
     <string name="menu_about">Info und Lizenzen</string>
     <string name="menu_privacy">Datenschutzoptionen</string>
     <string name="menu_remove_ads">Werbung entfernen</string>

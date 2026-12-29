@@ -62,6 +62,7 @@
     <!-- Menü -->
     <string name="menu_model_info">Model bilgisi</string>
     <string name="menu_share">Görüntüyü paylaş</string>
+    <string name="drawing_share">Paylaş</string>
     <string name="menu_about">Hakkında ve lisanslar</string>
     <string name="menu_privacy">Gizlilik seçenekleri</string>
     <string name="menu_remove_ads">Reklamları kaldır</string>

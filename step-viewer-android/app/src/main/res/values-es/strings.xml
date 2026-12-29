@@ -49,6 +49,7 @@
     <string name="free_orbit_off">Plato giratorio: el modelo permanece vertical.</string>
     <string name="menu_model_info">Información del modelo</string>
     <string name="menu_share">Compartir imagen</string>
+    <string name="drawing_share">Enviar</string>
     <string name="menu_about">Acerca de y licencias</string>
     <string name="menu_privacy">Opciones de privacidad</string>
     <string name="menu_remove_ads">Quitar anuncios</string>
