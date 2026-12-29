@@ -2102,6 +2102,43 @@ double RoundTo(double v, double s) { return s > 0 ? std::round(v / s) * s : v; }
 
 }  // namespace
 
+// Yüzeydeki kör delik / kir gibi koyu lekeler zemine benzerse parçada tırtıklı bir "delik" görünür:
+// çok sayıda kısa doğru ve ortasına kadar giren girintiler. Böyle bir iz delik sayılmaz, çevresini
+// saran daire olarak önerilir (kullanıcı karar verir). Frezeli / kamalı delikler etkilenmez.
+static bool RaggedToCircle(FitLoop& l, double partSize) {
+  const size_t n = l.v.size() / 3;
+  if (l.circle || l.inner || n < 6) return false;
+  double per = 0, x0 = 1e18, y0 = 1e18, x1 = -1e18, y1 = -1e18;
+  std::vector<double> len(n);
+  for (size_t i = 0; i < n; ++i) {
+    const size_t j = (i + 1) % n;
+    len[i] = std::hypot(l.v[3 * j] - l.v[3 * i], l.v[3 * j + 1] - l.v[3 * i + 1]);
+    per += len[i];
+    x0 = std::min(x0, l.v[3 * i]);
+    x1 = std::max(x1, l.v[3 * i]);
+    y0 = std::min(y0, l.v[3 * i + 1]);
+    y1 = std::max(y1, l.v[3 * i + 1]);
+  }
+  if (std::max(x1 - x0, y1 - y0) > 0.4 * partSize) return false;
+  int shortLines = 0;
+  for (size_t i = 0; i < n; ++i) shortLines += std::fabs(l.v[3 * i + 2]) < 1e-9 && len[i] < 0.115 * per;
+  if (shortLines < 3) return false;
+  const double cx = 0.5 * (x0 + x1), cy = 0.5 * (y0 + y1);
+  double r = 0, rIn = 1e18;
+  for (size_t i = 0; i < n; ++i) {
+    const double q = std::hypot(l.v[3 * i] - cx, l.v[3 * i + 1] - cy);
+    r = std::max(r, q);
+    rIn = std::min(rIn, q);
+  }
+  if (rIn > 0.5 * r) return false;
+  l.circle = l.inner = true;
+  l.cx = cx;
+  l.cy = cy;
+  l.r = r;
+  l.v.clear();
+  return true;
+}
+
 FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   FitResult out;
   if (loops.empty()) return out;
@@ -2447,6 +2484,7 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   for (const FittedLoop& L : F) {
     FitLoop l = ToVertices(L);
     l.src = L.src;
+    if (L.hole) RaggedToCircle(l, size);
     if (l.circle || l.v.size() >= 6) out.loops.push_back(std::move(l));
   }
   if (out.loops.empty() || out.loops[0].inner) return out;

@@ -308,7 +308,8 @@ int main(int argc, char** argv) {
       double bx = 0, by = 0;
       for (const V& v : part.outer.v) bx = std::max(bx, std::fabs(v.x)), by = std::max(by, std::fabs(v.y));
       if (part.outer.circle) bx = by = part.outer.r;
-      const double field = std::max({120.0, 2 * bx + 40, (2 * by + 75) * 1.0});  // kısa kenarın gördüğü mm
+      double field = std::max({120.0, 2 * bx + 40, (2 * by + 75) * 1.0});  // kısa kenarın gördüğü mm
+      if (const char* ff = std::getenv("PV_FIELD")) field = std::max(field, std::atof(ff));  // uygulamadaki sabit alan
       Scene s;
       s.f = 0.78 * H * (1 + 0.0 * N(rng));
       s.cx = 0.5 * (W - 1);

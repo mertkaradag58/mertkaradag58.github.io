@@ -184,7 +184,7 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         overlay = GuideOverlay(this)
         val frame = PhotoFrame(this).apply {
             addView(preview, FrameLayout.LayoutParams(-1, -1))
-            addView(overlay, FrameLayout.LayoutParams(-1, -1))
+            addView(this@CoinCameraActivity.overlay, FrameLayout.LayoutParams(-1, -1))
         }
         overlay.setOnTouchListener { v, e ->
             if (e.actionMasked == MotionEvent.ACTION_UP) { v.performClick(); focusAt(e.x, e.y) }
