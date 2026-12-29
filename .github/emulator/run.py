@@ -160,7 +160,8 @@ adb("push", "billing.xml", f"/data/user/0/{PKG}/shared_prefs/billing.xml")
 owner()
 adb("logcat", "-c")
 
-exec(open(".github/emulator/steps.py", encoding="utf8").read())
+for part in open(".github/emulator/parts.txt").read().split():
+    exec(open(f".github/emulator/{part}.py", encoding="utf8").read())
 
 open("out/logcat.txt", "w").write(adb("logcat", "-d", "-v", "time", timeout=60)[-600000:])
 crash("son")
