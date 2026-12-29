@@ -46,4 +46,10 @@ object VisionNative {
     ): Double
 
     external fun writeDxf(sketch: DoubleArray, features: DoubleArray, path: String): Boolean
+
+    /**
+     * Birden çok fotoğraftan tek parça (photo_views.cpp). Döner parçada 1: yandan, 0: uçtan görünüş.
+     * Dizilerin düzeni photo_vision_jni.cpp içinde anlatılmıştır; çözümü [MultiMeasure] yapar.
+     */
+    external fun fuse(turned: Boolean, raws: Array<DoubleArray?>, metas: Array<DoubleArray?>, options: DoubleArray): DoubleArray?
 }

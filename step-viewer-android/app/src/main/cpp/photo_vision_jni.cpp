@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "photo_cad.h"
+#include "photo_views.h"
 #include "photo_vision.h"
 
 using namespace stepviewer::photo;
@@ -325,4 +326,82 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_writeDxf(JNIEnv* env, jobj
   const std::string path(c != nullptr ? c : "");
   if (c != nullptr) env->ReleaseStringUTFChars(jpath, c);
   return stepviewer::WriteSketchDxf(sk, stepviewer::DecodeFeatures(f.data(), f.size()), path);
+}
+
+// Birden çok fotoğraftan tek parça. raws / metas: görünüş başına ham kontur ve ölçüm bilgisi (yoksa null).
+// opts: akıllı düzeltme, yuvarlama adımı, kumpas X, Y, Z, ayrıntı x3, n, (eksen, from, to, değer)...,
+//       m, (görünüş, u, v, h, durum)...
+// Dönüş: [boy x3, hata x3, fark x3, uyuşmazlık x3, sapma, tutarsızlık, hacim, yatış, uç ters, yuvarlak değil,
+//         nProfil, (x, r, bulge)..., nBlok, (görünüş, u0, v0, u1, v1, h0, h1, görüldü, sor, durum)...,
+//         3 x (var, çeyrek dönüş, karşı yüz, gürültü, piksel x6, n, (kaynak, iç, çıkıntı, 1, cx, cy, r | ..., 0, m, x, y, b ...)...)]
+extern "C" JNIEXPORT jdoubleArray JNICALL
+Java_com_mertkaradag_stepviewer_photocad_VisionNative_fuse(JNIEnv* env, jobject /*thiz*/, jboolean turned,
+                                                          jobjectArray jraws, jobjectArray jmetas, jdoubleArray jopts) {
+  const std::vector<double> o = Doubles(env, jopts);
+  if (o.size() < 10 || jraws == nullptr || jmetas == nullptr || env->GetArrayLength(jraws) < 3 ||
+      env->GetArrayLength(jmetas) < 3)
+    return nullptr;
+  ViewPhoto ph[3];
+  for (int v = 0; v < 3; ++v) {
+    jdoubleArray jr = static_cast<jdoubleArray>(env->GetObjectArrayElement(jraws, v));
+    jdoubleArray jm = static_cast<jdoubleArray>(env->GetObjectArrayElement(jmetas, v));
+    const std::vector<double> m = Doubles(env, jm);
+    if (jr != nullptr && m.size() >= kMetaCount && Decode(Doubles(env, jr), ph[v].loops)) {
+      ViewPhoto& p = ph[v];
+      p.present = true;
+      p.mm = m[kMm];
+      p.footX = m[kFootX];
+      p.footY = m[kFootY];
+      p.coinX = m[kRectCoinX];
+      p.coinY = m[kRectCoinY];
+      p.detail = o[5 + v];
+      p.pose.ok = true;
+      p.pose.f = m[kFocal];
+      p.pose.height = m[kHeight];
+      p.pose.tiltDeg = m[kTilt];
+      p.pose.coinError = m[kCoinError];
+      p.pose.tiltSigma = m[kTiltSigma];
+    }
+    if (jr != nullptr) env->DeleteLocalRef(jr);
+    if (jm != nullptr) env->DeleteLocalRef(jm);
+  }
+  FuseOptions f;
+  f.tidy = o[0] > 0.5;
+  f.roundStep = o[1];
+  for (int i = 0; i < 3; ++i) f.caliper[i] = o[2 + i];
+  size_t k = 8;
+  for (int n = (int)o[k++]; n > 0 && k + 4 <= o.size(); --n, k += 4)
+    f.edits.push_back({(int)o[k], o[k + 1], o[k + 2], o[k + 3]});
+  if (k < o.size())
+    for (int n = (int)o[k++]; n > 0 && k + 5 <= o.size(); --n, k += 5)
+      f.choices.push_back({(int)o[k], o[k + 1], o[k + 2], o[k + 3], (int)o[k + 4]});
+  const FuseResult r = turned ? FuseTurned(ph[1], ph[0], f) : FuseViews(ph, f);
+  if (!r.ok) return nullptr;
+  std::vector<double> d;
+  d.insert(d.end(), r.size, r.size + 3);
+  d.insert(d.end(), r.error, r.error + 3);
+  d.insert(d.end(), r.diff, r.diff + 3);
+  for (bool m : r.mismatch) d.push_back(m);
+  d.insert(d.end(), {r.fit, r.inconsistency, r.hullVolume, r.tiltDeg, r.endFlipped ? 1.0 : 0.0, r.notRound ? 1.0 : 0.0});
+  d.push_back((double)(r.profile.size() / 3));
+  d.insert(d.end(), r.profile.begin(), r.profile.end());
+  d.push_back((double)r.blocks.size());
+  for (const Block& b : r.blocks)
+    d.insert(d.end(), {(double)b.view, b.u0, b.v0, b.u1, b.v1, b.h0, b.h1, b.seen ? 1.0 : 0.0, b.ask ? 1.0 : 0.0, (double)b.state});
+  for (const FusedView& v : r.view) {
+    d.insert(d.end(), {v.present ? 1.0 : 0.0, (double)v.rot, v.back ? 1.0 : 0.0, v.noise});
+    d.insert(d.end(), v.toPixel, v.toPixel + 6);
+    d.push_back((double)v.loops.size());
+    for (size_t i = 0; i < v.loops.size(); ++i) {
+      const FitLoop& l = v.loops[i];
+      d.insert(d.end(), {(double)l.src, l.inner ? 1.0 : 0.0, i < v.boss.size() && v.boss[i] ? 1.0 : 0.0, l.circle ? 1.0 : 0.0});
+      if (l.circle) {
+        d.insert(d.end(), {l.cx, l.cy, l.r});
+      } else {
+        d.push_back((double)(l.v.size() / 3));
+        d.insert(d.end(), l.v.begin(), l.v.end());
+      }
+    }
+  }
+  return ToJava(env, d);
 }

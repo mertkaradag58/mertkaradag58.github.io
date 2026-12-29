@@ -267,7 +267,7 @@ void RoundColumns(Columns& c, int view, bool back, const std::vector<Block>& blo
   for (const Block& b : blocks) {
     if (b.state != 1 || b.view == view) continue;
     // Bloğun parça eksenlerindeki kutusu
-    double lo[3], hi[3];
+    double lo[3] = {0, 0, 0}, hi[3] = {0, 0, 0};
     if (b.view == 0) lo[0] = b.u0, hi[0] = b.u1, lo[1] = b.v0, hi[1] = b.v1, lo[2] = b.h0, hi[2] = b.h1;
     if (b.view == 1) lo[0] = b.u0, hi[0] = b.u1, lo[2] = b.v0, hi[2] = b.v1, lo[1] = size[1] - b.h1, hi[1] = size[1] - b.h0;
     if (b.view == 2) lo[1] = size[1] - b.u1, hi[1] = size[1] - b.u0, lo[2] = b.v0, hi[2] = b.v1, lo[0] = size[0] - b.h1, hi[0] = size[0] - b.h0;
@@ -1335,6 +1335,48 @@ void FuseAxis(std::vector<Level> A, std::vector<Level> B, double wa, double wb, 
   out = ma.k.back().second;
 }
 
+// Birbirini kesen komşu kenarlar (yakın iki seviye arasında kalan kıymık) kesişme noktasında
+// birleştirilir; aradaki küçük ilmek atılır.
+void Untangle(FitLoop& l) {
+  if (l.circle) return;
+  for (int guard = 0; guard < 40; ++guard) {
+    const size_t n = l.v.size() / 3;
+    if (n < 5) return;
+    double total = 0;
+    for (size_t i = 0; i < n; ++i) {
+      const size_t j = (i + 1) % n;
+      total += 0.5 * (l.v[3 * i] * l.v[3 * j + 1] - l.v[3 * j] * l.v[3 * i + 1]);
+    }
+    bool cut = false;
+    for (size_t i = 0; i < n && !cut; ++i)
+      for (size_t d = 2; d + 1 < n && !cut; ++d) {
+        const size_t j = (i + d) % n, i1 = (i + 1) % n, j1 = (j + 1) % n;
+        if (std::fabs(l.v[3 * i + 2]) > 1e-9 || std::fabs(l.v[3 * j + 2]) > 1e-9) continue;
+        const double ax = l.v[3 * i], ay = l.v[3 * i + 1], rx = l.v[3 * i1] - ax, ry = l.v[3 * i1 + 1] - ay;
+        const double bx = l.v[3 * j], by = l.v[3 * j + 1], sx = l.v[3 * j1] - bx, sy = l.v[3 * j1 + 1] - by;
+        const double det = rx * sy - ry * sx;
+        if (std::fabs(det) < 1e-9) continue;
+        const double t = ((bx - ax) * sy - (by - ay) * sx) / det, u = ((bx - ax) * ry - (by - ay) * rx) / det;
+        if (t <= 1e-9 || t >= 1 - 1e-9 || u <= 1e-9 || u >= 1 - 1e-9) continue;
+        const double x = ax + t * rx, y = ay + t * ry;
+        // i+1 .. j arasındaki ilmeğin alanı
+        double area = 0, px = x, py = y;
+        for (size_t k = i1;; k = (k + 1) % n) {
+          area += 0.5 * (px * l.v[3 * k + 1] - l.v[3 * k] * py);
+          px = l.v[3 * k], py = l.v[3 * k + 1];
+          if (k == j) break;
+        }
+        area += 0.5 * (px * y - x * py);
+        if (std::fabs(area) > 0.04 * std::fabs(total)) continue;  // büyük olan kalır; öteki yönden de denenir
+        std::vector<double> o{x, y, 0};
+        for (size_t k = j1; k != i1; k = (k + 1) % n) o.insert(o.end(), {l.v[3 * k], l.v[3 * k + 1], l.v[3 * k + 2]});
+        l.v = std::move(o);
+        cut = true;
+      }
+    if (!cut) return;
+  }
+}
+
 // Yumuşatma yaylarını (iki doğruya teğet) konumlar kaydıktan sonra yeniden teğet yapar.
 void Retangent(FitLoop& l, double radiusStep) {
   const size_t n = l.v.size() / 3;
@@ -2133,6 +2175,7 @@ FuseResult FuseViews(const ViewPhoto input[3], const FuseOptions& opt) {
     if (!f.present) continue;
     const double du = final[kAxis[v][0]], dv = final[kAxis[v][1]];
     ApplyMaps(loops[v], map[v][0], map[v][1], du, dv, opt.roundStep, opt.tidy);
+    for (FitLoop& l : loops[v]) Untangle(l);
     f.loops = std::move(loops[v]);
     f.boss.assign(f.loops.size(), false);
     f.rot = st[v].rot;

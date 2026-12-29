@@ -13,6 +13,9 @@ object PhotoCadNative {
     const val MODE_REVOLVE = 2
     /** Para ile ölçülü fotoğraf (yalnız Kotlin tarafında; katı ekstrüzyonla üretilir). */
     const val MODE_COIN = 3
+    /** Para ile üç yüz (üst, ön, sol yan) ve döner parça (yandan, uçtan); yalnız Kotlin tarafında. */
+    const val MODE_THREE = 4
+    const val MODE_TURNED = 5
 
     /** Çok görünüş bayrakları (C++ kFlipTop, kSideRight). */
     const val FLAG_FLIP_TOP = 1
@@ -29,5 +32,11 @@ object PhotoCadNative {
     external fun buildSolid(
         mode: Int, sketchA: DoubleArray, sketchB: DoubleArray?, sketchC: DoubleArray?, param: Double,
         axis: Int, flags: Int, features: DoubleArray?, outPath: String, name: String,
+    ): DoubleArray
+
+    /** Üç görünüşten ya da yarım profilden katı; dizilerin düzeni photo_cad_jni.cpp içinde. Dönüş [buildSolid] gibi. */
+    @Throws(IOException::class)
+    external fun buildViews(
+        sketches: Array<DoubleArray?>, features: Array<DoubleArray?>, params: DoubleArray, outPath: String, name: String,
     ): DoubleArray
 }

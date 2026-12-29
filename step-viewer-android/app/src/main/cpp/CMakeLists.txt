@@ -49,6 +49,7 @@ add_library(stepviewer SHARED
   photo_cad.cpp
   photo_cad_jni.cpp
   photo_vision.cpp
+  photo_views.cpp
   photo_vision_jni.cpp
   sheet_unfold.cpp)
 

@@ -65,3 +65,60 @@ Java_com_mertkaradag_stepviewer_photocad_PhotoCadNative_buildSolid(
   if (arr != nullptr) env->SetDoubleArrayRegion(arr, 0, 4, out);
   return arr;
 }
+
+// Üç görünüşten ya da yarım profilden katı. params: karşı yüz x3, X, Y, Z, hacim, nProfil, (x, r, bulge)...,
+// nBlok, (görünüş, u0, v0, u1, v1, h0, h1, durum)...  Dönüş ve hatalar buildSolid ile aynı.
+extern "C" JNIEXPORT jdoubleArray JNICALL
+Java_com_mertkaradag_stepviewer_photocad_PhotoCadNative_buildViews(
+    JNIEnv* env, jobject /*thiz*/, jobjectArray sketches, jobjectArray features, jdoubleArray params,
+    jstring outPath, jstring name) {
+  auto doubles = [&](jdoubleArray a) {
+    std::vector<double> d;
+    if (a != nullptr) {
+      d.resize(static_cast<size_t>(env->GetArrayLength(a)));
+      env->GetDoubleArrayRegion(a, 0, static_cast<jsize>(d.size()), d.data());
+    }
+    return d;
+  };
+  const std::vector<double> p = doubles(params);
+  if (sketches == nullptr || features == nullptr || env->GetArrayLength(sketches) < 3 ||
+      env->GetArrayLength(features) < 3 || p.size() < 9) {
+    ThrowIo(env, "bad_param");
+    return nullptr;
+  }
+  stepviewer::ViewsInput in;
+  for (int v = 0; v < 3; ++v) {
+    jdoubleArray s = static_cast<jdoubleArray>(env->GetObjectArrayElement(sketches, v));
+    jdoubleArray f = static_cast<jdoubleArray>(env->GetObjectArrayElement(features, v));
+    if (s != nullptr && !ReadSketch(env, s, in.view[v])) {
+      ThrowIo(env, "open_profile");
+      return nullptr;
+    }
+    const std::vector<double> d = doubles(f);
+    in.features[v] = stepviewer::DecodeFeatures(d.data(), d.size());
+    in.back[v] = p[v] > 0.5;
+    in.size[v] = p[3 + v];
+    if (s != nullptr) env->DeleteLocalRef(s);
+    if (f != nullptr) env->DeleteLocalRef(f);
+  }
+  in.hullVolume = p[6];
+  size_t k = 7;
+  const size_t np = static_cast<size_t>(p[k++]);
+  if (k + 3 * np + 1 > p.size()) {
+    ThrowIo(env, "bad_param");
+    return nullptr;
+  }
+  in.profile.assign(p.begin() + static_cast<long>(k), p.begin() + static_cast<long>(k + 3 * np));
+  k += 3 * np;
+  for (int n = static_cast<int>(p[k++]); n > 0 && k + 8 <= p.size(); --n, k += 8)
+    in.blocks.push_back({static_cast<int>(p[k]), p[k + 1], p[k + 2], p[k + 3], p[k + 4], p[k + 5], p[k + 6], static_cast<int>(p[k + 7])});
+  const stepviewer::PhotoCadResult r = stepviewer::BuildViewsSolid(in, ToString(env, outPath), ToString(env, name));
+  if (!r.ok) {
+    ThrowIo(env, r.error.empty() ? "build_failed" : r.error);
+    return nullptr;
+  }
+  const double out[4] = {r.volume, r.size[0], r.size[1], r.size[2]};
+  jdoubleArray arr = env->NewDoubleArray(4);
+  if (arr != nullptr) env->SetDoubleArrayRegion(arr, 0, 4, out);
+  return arr;
+}
