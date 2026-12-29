@@ -16,6 +16,7 @@ time.sleep(1)
 shot("para_secimi")
 if tap("Birleşik Devletler", 1):
     shot("ulke_listesi")
+    type_in(0, "rkiye")
     tap("Türkiye", 2)
 tap("1 TL", 3, 3)
 shot("kamera")

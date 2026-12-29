@@ -281,7 +281,7 @@ class MeasureActivity : AppCompatActivity(), MeasureView.Listener {
         tip.visibility = View.GONE
         if (view.mode != MeasureView.Mode.EDIT || !data.thicknessSet) return
         // 1) Ölçüler tam sayıya çok yakınsa yuvarlama önerisi
-        val lim = minOf(0.45, max(0.15, data.error))
+        val lim = if (data.calibrated) 0.3 else 0.18 // geniş tutulursa hemen her ölçü "tam sayıya yakın" çıkar
         if (!roundDismissed && data.roundStep == 0.0 && data.edits.isEmpty() &&
             abs(data.width - Math.rint(data.width)) < lim && abs(data.height - Math.rint(data.height)) < lim) {
             tipText.text = getString(R.string.cm_tip_round, stepName(Math.rint(data.width)), stepName(Math.rint(data.height)))
