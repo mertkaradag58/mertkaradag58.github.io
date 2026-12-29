@@ -831,9 +831,13 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Fotoğraftan modelden "Teknik resim" ile gelindi: dosya açılınca teknik resim başlatılır. */
+    private var drawingAfterLoad = false
+
     private fun handleIntent(intent: Intent?): Boolean {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let {
+                drawingAfterLoad = intent.getBooleanExtra(EXTRA_OPEN_DRAWING, false)
                 loadModel(it, persist = true)
                 return true
             }
@@ -1248,6 +1252,12 @@ class MainActivity : AppCompatActivity() {
         if (!restoring) {
             Session.camera = null
             afterFirstFrame(mesh)
+        }
+        if (drawingAfterLoad) {
+            drawingAfterLoad = false
+            modelView.postDelayed({
+                if (!isDestroyed && mesh === currentMesh) pro.run("drawing", getString(R.string.t_drawing)) { showDrawing() }
+            }, 500)
         }
     }
 
@@ -3338,6 +3348,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Açılan dosyanın teknik resmi hemen hazırlansın (fotoğraftan model ekranından). */
+        const val EXTRA_OPEN_DRAWING = "open_drawing"
         /** Bundan çok satırlı parça listesi montaj resmine sığmaz; ayrı sayfaya çıkar. */
         private const val BOM_ROWS_ON_SHEET = 16
         private const val MENU_INFO = 1

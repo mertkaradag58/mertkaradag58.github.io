@@ -411,16 +411,17 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
 
     private fun showStartDialog() {
         val projects = PhotoCadProject.list(this)
-        val items = mutableListOf(getString(R.string.pc_method_auto))
+        val items = mutableListOf(getString(R.string.pc_method_coin), getString(R.string.pc_method_auto))
         items.addAll(methodLabels())
         if (projects.isNotEmpty()) items.add(getString(R.string.pc_open_saved, projects.size))
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pc_start_title)
             .setItems(items.toTypedArray()) { _, which ->
                 when {
-                    which == 0 -> startAuto()
-                    which <= 3 -> {
-                        project.mode = which - 1
+                    which == 0 -> coinCamera.launch(Intent(this, CoinCameraActivity::class.java))
+                    which == 1 -> startAuto()
+                    which <= 4 -> {
+                        project.mode = which - 2
                         openProject(project, 0)
                         if (project.mode == PhotoCadNative.MODE_REVOLVE) toast(R.string.pc_revolve_tip, long = true)
                     }
@@ -429,6 +430,11 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
             }
             .setOnCancelListener { finish() }
             .show()
+    }
+
+    /** Para ile ölçülü çekim kendi ekranında sürer; vazgeçilirse yöntem seçimine dönülür. */
+    private val coinCamera = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == RESULT_OK) finish() else showStartDialog()
     }
 
     /** Teknik resimden tam otomatik: kaynak seç, tara, katıyı üret. */
@@ -457,13 +463,18 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
         if (projects.isEmpty()) { toast(R.string.pc_no_projects); return }
         val df = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
         val labels = projects.map { p ->
-            "${p.name}  ·  ${methodLabels().getOrElse(p.mode) { "" }.substringBefore(" (")}\n${df.format(Date(p.updated))}"
+            val method = if (p.mode == PhotoCadNative.MODE_COIN) getString(R.string.pc_method_coin) else methodLabels().getOrElse(p.mode) { "" }
+            "${p.name}  ·  ${method.substringBefore(" (")}\n${df.format(Date(p.updated))}"
         }.toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.pc_menu_projects)
             .setItems(labels) { _, which ->
                 saveProject()
-                openProject(projects[which], 0)
+                val p = projects[which]
+                if (p.mode == PhotoCadNative.MODE_COIN) {
+                    startActivity(Intent(this, MeasureActivity::class.java).putExtra(EXTRA_PROJECT, p.id))
+                    finish()
+                } else openProject(p, 0)
             }
             .setOnCancelListener { if (fromStart) showStartDialog() }
             .show()
@@ -1246,7 +1257,7 @@ class PhotoCadActivity : AppCompatActivity(), SketchView.Listener {
         showProgress(getString(R.string.pc_building))
         executor.execute {
             val r: Result<DoubleArray> = try {
-                Result.success(PhotoCadNative.buildSolid(mode, a, b, c, param, axis, flags, out.absolutePath, name))
+                Result.success(PhotoCadNative.buildSolid(mode, a, b, c, param, axis, flags, null, out.absolutePath, name))
             } catch (e: IOException) {
                 Result.failure(e)
             } catch (e: Throwable) {

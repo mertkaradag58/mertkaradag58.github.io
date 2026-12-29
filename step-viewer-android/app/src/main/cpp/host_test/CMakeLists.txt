@@ -36,3 +36,6 @@ target_include_directories(sheet_test PRIVATE "${OCCT_PREFIX}/include/opencascad
 target_compile_definitions(sheet_test PRIVATE STEPVIEWER_NO_ASSIMP)
 target_link_libraries(sheet_test PRIVATE
   -Wl,--start-group ${OCCT_LIBS} -Wl,--end-group Threads::Threads ${CMAKE_DL_LIBS})
+# Para ile ölçü çekirdeği (OCCT gerekmez): photo_vision_test 9 [--dump klasor] [--part flans]
+add_executable(photo_vision_test photo_vision_test.cpp ../photo_vision.cpp)
+target_link_libraries(photo_vision_test PRIVATE Threads::Threads)

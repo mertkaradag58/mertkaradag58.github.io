@@ -35,7 +35,8 @@ void ThrowIo(JNIEnv* env, const std::string& msg) {
 extern "C" JNIEXPORT jdoubleArray JNICALL
 Java_com_mertkaradag_stepviewer_photocad_PhotoCadNative_buildSolid(
     JNIEnv* env, jobject /*thiz*/, jint mode, jdoubleArray sketchA, jdoubleArray sketchB,
-    jdoubleArray sketchC, jdouble param, jint axis, jint flags, jstring outPath, jstring name) {
+    jdoubleArray sketchC, jdouble param, jint axis, jint flags, jdoubleArray features, jstring outPath,
+    jstring name) {
   stepviewer::Sketch a, b, c;
   if (!ReadSketch(env, sketchA, a)) {
     ThrowIo(env, "open_profile");
@@ -46,9 +47,15 @@ Java_com_mertkaradag_stepviewer_photocad_PhotoCadNative_buildSolid(
     return nullptr;
   }
   if (sketchC != nullptr && !ReadSketch(env, sketchC, c)) c.clear();
+  std::vector<stepviewer::HoleFeature> feat;
+  if (features != nullptr) {
+    std::vector<double> d(static_cast<size_t>(env->GetArrayLength(features)));
+    env->GetDoubleArrayRegion(features, 0, static_cast<jsize>(d.size()), d.data());
+    feat = stepviewer::DecodeFeatures(d.data(), d.size());
+  }
   const stepviewer::PhotoCadResult r = stepviewer::BuildPhotoSolid(
       static_cast<stepviewer::PhotoCadMode>(mode), a, b, param, axis, ToString(env, outPath),
-      ToString(env, name), c, flags);
+      ToString(env, name), c, flags, feat);
   if (!r.ok) {
     ThrowIo(env, r.error.empty() ? "build_failed" : r.error);
     return nullptr;

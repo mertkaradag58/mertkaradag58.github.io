@@ -1742,6 +1742,7 @@ bool TangentCenter(const Prim& a, const Prim& b, double r, const Pt& mid, Pt& c)
 }
 
 struct FittedLoop {
+  int src = -1;
   bool circle = false, inner = false, hole = false;
   bool loose = false;      // yarıçap kaba
   double cx = 0, cy = 0, r = 0, rms = 0;
@@ -2127,6 +2128,7 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   for (const RawLoop& raw : loops) {
     if (raw.pts.size() < 16) continue;
     FittedLoop L;
+    L.src = (int)(&raw - loops.data());
     L.hole = raw.hole;
     L.inner = raw.inner;
     std::vector<double> p = raw.pts;
@@ -2218,6 +2220,7 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
     if (persp && band > 0) {
       build(true, T, st2, sg2, p2);
       T.hole = L.hole;
+      T.src = L.src;
       c2 = circle(T, sg2, p2, 0);
     }
     // Küçük ve derin deliğin yalnız merceği görünüyorsa daire kaba bulunur (loose): eş deliklerden
@@ -2443,6 +2446,7 @@ FitResult FitLoops(const std::vector<RawLoop>& loops, const FitOptions& opt) {
   }
   for (const FittedLoop& L : F) {
     FitLoop l = ToVertices(L);
+    l.src = L.src;
     if (l.circle || l.v.size() >= 6) out.loops.push_back(std::move(l));
   }
   if (out.loops.empty() || out.loops[0].inner) return out;

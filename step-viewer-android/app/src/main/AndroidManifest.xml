@@ -46,6 +46,19 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.StepViewer" />
 
+        <!-- Para ile ölçülü çekim ve sonuç ekranı -->
+        <activity
+            android:name=".photocad.CoinCameraActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.StepViewer" />
+        <activity
+            android:name=".photocad.MeasureActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan"
+            android:theme="@style/Theme.StepViewer" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"

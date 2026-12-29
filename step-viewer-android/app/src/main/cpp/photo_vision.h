@@ -110,6 +110,7 @@ struct FitLoop {
   bool inner = false;
   double cx = 0, cy = 0, r = 0;
   std::vector<double> v;        // x, y, bulge ...
+  int src = -1;                 // hangi ham konturdan geldiği (FitLoops girişindeki sıra)
 };
 
 struct FitOptions {

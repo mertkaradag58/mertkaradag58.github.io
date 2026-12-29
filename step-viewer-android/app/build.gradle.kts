@@ -25,7 +25,7 @@ android {
         targetSdk = 36
         // Play'e her yüklemede sürüm kodu artmalı: CI çalışma numarasından türetilir.
         versionCode = 100 + (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0)
-        versionName = "1.4.0"
+        versionName = "1.5.0"
 
         // AdMob kimlikleri gizli değildir. Varsayılanlar Cepte CAD için gerçek AdMob kimlikleridir.
         // -PadmobAppId=... veya ADMOB_APP_ID ortam değişkeniyle de değiştirilebilir.
@@ -118,4 +118,9 @@ dependencies {
     implementation("com.google.ar:core:1.44.0")
     // Teknik resimdeki ölçü yazılarını okumak için cihaz içi (çevrimdışı) metin tanıma
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Para ile ölçülü çekim: uygulama içi kamera
+    val camerax = "1.4.2"
+    implementation("androidx.camera:camera-camera2:$camerax")
+    implementation("androidx.camera:camera-lifecycle:$camerax")
+    implementation("androidx.camera:camera-view:$camerax")
 }
