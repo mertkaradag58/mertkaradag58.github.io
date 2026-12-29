@@ -2612,7 +2612,8 @@ class MainActivity : AppCompatActivity() {
             "L_surface" to R.string.dw_l_surface, "L_scale" to R.string.dw_l_scale, "L_paper" to R.string.dw_l_paper,
             "L_proj" to R.string.dw_l_proj, "L_unit" to R.string.dw_l_unit, "L_dwgno" to R.string.dw_l_dwgno,
             "L_rev" to R.string.dw_l_rev, "L_sheet" to R.string.dw_l_sheet, "L_notes" to R.string.dw_l_notes,
-            "W_depth" to R.string.dw_w_depth, "W_cbore" to R.string.dw_w_cbore, "W_csink" to R.string.dw_w_csink,
+            "W_slot" to R.string.dw_w_slot, "W_groove" to R.string.dw_w_groove, "W_hole" to R.string.dw_w_hole,
+            "L_holetable" to R.string.dw_l_holetable, "L_revdesc" to R.string.dw_l_revdesc,
             "W_pcd" to R.string.dw_w_pcd, "W_rnote" to R.string.dw_w_rnote,
             "B_pos" to R.string.dw_b_pos, "B_qty" to R.string.dw_b_qty, "B_name" to R.string.dw_b_name,
             "B_mat" to R.string.dw_b_mat, "B_size" to R.string.dw_b_size, "B_mass" to R.string.dw_b_mass,
@@ -2628,6 +2629,11 @@ class MainActivity : AppCompatActivity() {
         t["tolclass"] = tol
         t["surface"] = DrawingPrefs.surface
         t["rev"] = DrawingPrefs.revision
+        t["revdesc"] = if (DrawingPrefs.revision.trim() in listOf("", "A", "0", "00")) getString(R.string.dw_rev_first) else ""
+        t["threads"] = if (spec.threads) "1" else "0"
+        t["details"] = if (spec.details) "1" else "0"
+        t["gdt"] = if (spec.gdt) "1" else "0"
+        for ((k, v) in spec.tolerances) t["tol:$k"] = v
         t["sheet"] = "${index + 1} / $count"
         t["app"] = getString(R.string.dw_made_with)
         val hasBomSheet = specs.any { it.kind == DrawingSpec.KIND_BOM }

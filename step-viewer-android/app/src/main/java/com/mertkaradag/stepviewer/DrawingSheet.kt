@@ -23,7 +23,27 @@ class DrawingSheet(
     val sectionShown: Boolean,
     val orientationUsed: Int,
     val scaleText: String,
+    val dims: List<Dim> = emptyList(),
 ) {
+    /** Dokunulabilir ölçü: [key] ile tolerans eklenir ("tol:key"), kutu kâğıt mm'sinde. */
+    class Dim(val key: String, val text: String, val l: Float, val t: Float, val r: Float, val b: Float)
+
+    /** Kâğıttaki noktaya en yakın ölçü ([slack] mm içinde) ya da null. */
+    fun dimAt(x: Float, y: Float, slack: Float): Dim? {
+        var best: Dim? = null
+        var bd = slack
+        for (d in dims) {
+            val dx = maxOf(d.l - x, 0f, x - d.r)
+            val dy = maxOf(d.t - y, 0f, y - d.b)
+            val q = kotlin.math.hypot(dx, dy)
+            if (q < bd || (q == 0f && best == null)) {
+                bd = q
+                best = d
+            }
+        }
+        return best
+    }
+
     val paperName: String get() = PAPERS.getOrElse(paper) { "A4" }
 
     companion object {
@@ -62,9 +82,15 @@ class DrawingSheet(
             val strings = String(r[1] as ByteArray, Charsets.UTF_8).split('\u0001')
             val info = r[2] as DoubleArray
             val scaleText = String(r[3] as ByteArray, Charsets.UTF_8)
+            val rects = r[5] as FloatArray
+            val dims = String(r[4] as ByteArray, Charsets.UTF_8).split('\n').mapIndexedNotNull { i, line ->
+                val tab = line.indexOf('\t')
+                if (tab <= 0 || rects.size < 4 * i + 4) null
+                else Dim(line.substring(0, tab), line.substring(tab + 1), rects[4 * i], rects[4 * i + 1], rects[4 * i + 2], rects[4 * i + 3])
+            }
             return DrawingSheet(
                 ops, strings, info[0].toFloat(), info[1].toFloat(), info[2].toInt(), info[3],
-                info[4] > 0.5, info[5].toInt(), scaleText,
+                info[4] > 0.5, info[5].toInt(), scaleText, dims,
             )
         }
 

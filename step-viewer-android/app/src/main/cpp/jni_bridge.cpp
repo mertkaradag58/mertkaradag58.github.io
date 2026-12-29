@@ -540,7 +540,8 @@ std::vector<std::string> Split(const std::string& s, char sep) {
 // opts: [montaj, yalnızListe, zUp, yön, kâğıt, gizli, kesit, ölçü, birinciAçı]
 // texts: UTF-8 "anahtar\tdeğer\n"...; bom: UTF-8 satırlar '\n', hücreler '\t'.
 // Dönüş: [float[] çizim listesi, byte[] metinler ('\u0001' ayrılmış), double[] {kâğıtG, kâğıtY,
-// kâğıt, ölçek, kesit var, kullanılan yön}, byte[] ölçek yazısı] veya null.
+// kâğıt, ölçek, kesit var, kullanılan yön}, byte[] ölçek yazısı, byte[] dokunulabilir ölçüler
+// ("anahtar\tyazı\n"...), float[] kutuları (l, t, r, b)] veya null.
 extern "C" JNIEXPORT jobjectArray JNICALL
 Java_com_mertkaradag_stepviewer_StepNative_drawingSheet(JNIEnv* env, jobject /*thiz*/, jintArray jpartIds,
                                                         jboolean local, jintArray jitems, jintArray jopts,
@@ -615,7 +616,7 @@ Java_com_mertkaradag_stepviewer_StepNative_drawingSheet(JNIEnv* env, jobject /*t
   }
   jclass objClass = env->FindClass("java/lang/Object");
   if (objClass == nullptr) return nullptr;
-  jobjectArray result = env->NewObjectArray(4, objClass, nullptr);
+  jobjectArray result = env->NewObjectArray(6, objClass, nullptr);
   if (result == nullptr) return nullptr;
   jfloatArray jops = ToJava(env, res.ops.data(), res.ops.size());
   jbyteArray jstr = env->NewByteArray(static_cast<jsize>(joined.size()));
@@ -633,6 +634,18 @@ Java_com_mertkaradag_stepviewer_StepNative_drawingSheet(JNIEnv* env, jobject /*t
   env->SetObjectArrayElement(result, 1, jstr);
   env->SetObjectArrayElement(result, 2, jinfo);
   env->SetObjectArrayElement(result, 3, jscale);
+  std::string tags;
+  for (size_t i = 0; i < res.keys.size(); ++i) {
+    if (i) tags.push_back('\n');
+    tags += res.keys[i] + '\t' + res.keyTexts[i];
+  }
+  jbyteArray jtags = env->NewByteArray(static_cast<jsize>(tags.size()));
+  jfloatArray jrects = ToJava(env, res.keyRects.data(), res.keyRects.size());
+  if (!jtags || !jrects) return nullptr;
+  if (!tags.empty())
+    env->SetByteArrayRegion(jtags, 0, static_cast<jsize>(tags.size()), reinterpret_cast<const jbyte*>(tags.data()));
+  env->SetObjectArrayElement(result, 4, jtags);
+  env->SetObjectArrayElement(result, 5, jrects);
   return result;
 }
 
