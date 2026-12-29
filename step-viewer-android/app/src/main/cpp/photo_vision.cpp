@@ -1179,10 +1179,19 @@ double ShadowThreshold(const Plane* ch, const std::vector<int>& lab, int pick, i
   if (cnt[0] < 100 || cnt[1] < 20 || like < 0.85 * cnt[1]) return 0;
   std::vector<Component> holes;
   const std::vector<int> hl = Label(dark, w, h, 0, false, holes);
+  // Delikten görünen gölgeli zemin gölgenin yönünü etkilemesin: yalnız dışarıdaki bölge sayılır
   double inside = 0;
-  for (size_t i = 0; i < dark.size(); ++i) inside += ratio[i] >= cut && !dark[i] && !holes[hl[i]].border;
-  const double d = std::hypot(cx[1] / cnt[1] - cx[0] / cnt[0], cy[1] / cnt[1] - cy[0] / cnt[0]);
-  if (inside > 0.12 * cnt[1] || d < 0.22 * std::sqrt(cnt[0])) return 0;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const size_t i = (size_t)y * w + x;
+      if (ratio[i] < cut || dark[i] || holes[hl[i]].border) continue;
+      inside += 1;
+      cx[1] -= x, cy[1] -= y;
+    }
+  const double out = cnt[1] - inside;
+  if (out < 20 || inside > 0.45 * cnt[1]) return 0;
+  const double d = std::hypot(cx[1] / out - cx[0] / cnt[0], cy[1] / out - cy[0] / cnt[0]);
+  if (d < 0.22 * std::sqrt(cnt[0])) return 0;
   return 0.8 * (bgSum / n) * (1 - cut);
 }
 

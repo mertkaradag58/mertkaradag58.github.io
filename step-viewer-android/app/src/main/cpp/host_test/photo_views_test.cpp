@@ -409,21 +409,292 @@ bool GetPhoto(FILE* o, ViewPhoto& p) {
   p.present = ok;
   return ok;
 }
+// Parçayı kurulan sahnede çizer, uygulamadaki sırayla ölçer.
+bool Shoot(const Part& part, const Scene& s, const std::string& tag0, const std::string& dump, unsigned seed, double ox, double oy, std::mt19937& rng, ViewPhoto& q, double& msA) {
+  std::normal_distribution<double> G(0, 1);
+  const int W = 1920, H = 2560;
+  bool ok = true;
+  std::vector<uint8_t> im;
+  const char* cache = std::getenv("PV_CACHE");
+  const std::string& tag = tag0;
+  const std::string cf = cache ? std::string(cache) + "/v3_" + tag + ".raw" : "";
+  const std::string sf = cache ? std::string(cache) + "/s3_" + tag + ".seg" : "";
+  if (FILE* in = cache && dump.empty() ? std::fopen(sf.c_str(), "rb") : nullptr) {
+    const bool got = GetPhoto(in, q);
+    std::fclose(in);
+    if (got) return true;
+    q = ViewPhoto();
+  }
+  if (FILE* in = cache ? std::fopen(cf.c_str(), "rb") : nullptr) {
+    im.resize((size_t)W * H * 4);
+    if (std::fread(im.data(), 1, im.size(), in) != im.size()) return false;
+    std::fclose(in);
+  } else {
+    Render(part, s, W, H, im, seed);
+    if (FILE* o = cache ? std::fopen(cf.c_str(), "wb") : nullptr) {
+      std::fwrite(im.data(), 1, im.size(), o);
+      std::fclose(o);
+    }
+  }
+  const double k = s.f / s.H, hx = s.cx + (s.coinX - ox) * k, hy = s.cy + (s.coinY - oy) * k;
+  if (!dump.empty()) {
+    WritePpm(dump + "/" + tag + ".ppm", im.data(), W, H);
+    if (FILE* o = std::fopen((dump + "/" + tag + ".txt").c_str(), "w")) {
+      std::fprintf(o, "%.4f %.4f %.4f\n", hx / W, hy / H, s.coinR * k / W);
+      std::fclose(o);
+    }
+  }
+  const ImageView iv{im.data(), W, H, 4 * W};
+  const auto t0 = std::chrono::steady_clock::now();
+  const CoinFit coin = FindCoin(iv, hx + 20 * G(rng), hy + 20 * G(rng), s.coinR * k * (1 + 0.1 * G(rng)));
+  const double up[3] = {s.nx + 0.006 * G(rng), -(s.ny + 0.006 * G(rng)), std::sqrt(1 - s.nx * s.nx - s.ny * s.ny)};
+  Pose pose = coin.ok ? SolvePose(coin, 26.15, 1.9, s.f * (1 + 0.01 * G(rng)), W, H, std::getenv("PV_NOTILT") ? nullptr : up) : Pose();
+  Rectified r0, r1;
+  SegmentOptions so;
+  ok = pose.ok && Rectify(iv, pose, 26.15, 0, 1000, r0);
+  Segmentation g0, g1;
+  if (ok) {
+    so.coinX = r0.coinX, so.coinY = r0.coinY, so.coinR = r0.coinR, so.findInner = false;
+    g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
+    if (g0.ok && TiltFromEdges(pose, coin, 26.15, 1.9, W, H, r0, g0.loops[0]) && Rectify(iv, pose, 26.15, 0, 1000, r0)) {
+      so.coinX = r0.coinX, so.coinY = r0.coinY, so.coinR = r0.coinR;
+      g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
+    }
+    ok = g0.ok && Rectify(iv, pose, 26.15, g0.dominantAngle, 2600, r1);
+  }
+  if (ok) {
+    so.coinX = r1.coinX, so.coinY = r1.coinY, so.coinR = r1.coinR, so.footX = r1.footX, so.footY = r1.footY, so.findInner = true;
+    g1 = SegmentPart({r1.rgba.data(), r1.w, r1.h, r1.w * 4}, so);
+    ok = g1.ok;
+  }
+  msA += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  if (!ok) {
+    std::printf("%s: olcum basarisiz (para %d poz %d kontur %d %d)\n", tag0.c_str(), coin.ok, pose.ok, g0.ok, g1.ok);
+    return false;
+  }
+  if (!dump.empty()) {
+    std::vector<uint8_t> z = r1.rgba;
+    for (const RawLoop& l : g1.loops)
+      for (size_t i = 0; i < l.pts.size(); i += 2)
+        for (int a = -1; a <= 1; ++a)
+          for (int b = -1; b <= 1; ++b) {
+            const int X = (int)l.pts[i] + a, Y = (int)l.pts[i + 1] + b;
+            if (X < 0 || Y < 0 || X >= r1.w || Y >= r1.h) continue;
+            uint8_t* zp = &z[4 * ((size_t)Y * r1.w + X)];
+            zp[0] = 0, zp[1] = 220, zp[2] = l.inner ? 255 : 0;
+          }
+    WritePpm(dump + "/" + tag + "_duz.ppm", z.data(), r1.w, r1.h);
+  }
+  q.present = true;
+  q.loops = g1.loops;
+  q.mm = r1.mm;
+  q.footX = r1.footX, q.footY = r1.footY, q.coinX = r1.coinX, q.coinY = r1.coinY;
+  q.pose = pose;
+  if (FILE* o = cache ? std::fopen(sf.c_str(), "wb") : nullptr) {
+    PutPhoto(o, q);
+    std::fclose(o);
+  }
+  return true;
+}
+
+// ---------------------------------------------------------------- döner parçalar
+// p: eksen X (y = z = 0) çevresinde silindir / koniler; yatık ve dik duruş burada kurulur.
+Prim R(double x0, double x1, double r, double r1 = -1, bool add = true) { return C(0, 0, 0, r, x0, x1, add, r1); }
+struct TurnedPart {
+  Part part;
+  std::vector<double> prof;  // x, r ... gerçek yarım profil
+};
+std::vector<TurnedPart> TurnedParts() {
+  std::vector<TurnedPart> o;
+  auto add = [&](const char* name, std::vector<double> prof, std::vector<Prim> extra) {
+    TurnedPart t;
+    t.part.name = name;
+    double L = 0, D = 0;
+    for (size_t i = 0; i + 3 < prof.size(); i += 2) {
+      if (prof[i + 2] > prof[i] + 1e-6) t.part.p.push_back(R(prof[i], prof[i + 2], prof[i + 1], prof[i + 3]));
+      L = std::max(L, prof[i + 2]);
+      D = std::max({D, 2 * prof[i + 1], 2 * prof[i + 3]});
+    }
+    for (const Prim& q : extra) t.part.p.push_back(q);
+    t.part.size[0] = L, t.part.size[1] = t.part.size[2] = D;
+    t.prof = std::move(prof);
+    o.push_back(std::move(t));
+  };
+  // Kademeli mil: Ø20 / Ø30 / Ø40 / Ø25, uçlarda pah
+  add("mil", {0, 9, 1, 10, 35, 10, 35, 15, 75, 15, 75, 20, 90, 20, 90, 12.5, 119, 12.5, 120, 11.5}, {});
+  // Burç: Ø50 x 40, delik Ø30
+  add("burc", {0, 25, 40, 25}, {R(-1, 41, 15, 15, false)});
+  // Göbekli flanş: Ø100 x 12 + Ø50 x 40, delik Ø25, 6 x Ø9 (Ø78)
+  std::vector<Prim> h = {R(-1, 60, 12.5, 12.5, false)};
+  for (int i = 0; i < 6; ++i) h.push_back(C(0, 39 * std::cos(i * kPi / 3 + 0.3), 39 * std::sin(i * kPi / 3 + 0.3), 4.5, -1, 13, false));
+  add("flans", {0, 50, 12, 50, 12, 25, 40, 25}, h);
+  // Konik uçlu pim
+  add("konik", {0, 6, 25, 12, 60, 12, 60, 18, 72, 18}, {});
+  // Enine delikli mil
+  add("delikmil", {0, 12, 80, 12}, {C(1, 20, 0, 4, -20, 20, false), C(1, 60, 0, 3, -20, 20, false)});
+  // Kısa kasnak: kanallı
+  add("kasnak", {0, 30, 6, 30, 6, 22, 18, 22, 18, 30, 24, 30}, {R(-1, 30, 8, 8, false)});
+  return o;
+}
+
+double ProfR(const std::vector<double>& p, int step, double x) {
+  double r = 0;
+  for (size_t i = 0; i + (size_t)step + 1 < p.size(); i += (size_t)step) {
+    const double a = p[i], b = p[i + (size_t)step];
+    if (x < a - 1e-9 || x > b + 1e-9 || b - a < 1e-9) continue;
+    r = std::max(r, p[i + 1] + (x - a) / (b - a) * (p[i + (size_t)step + 1] - p[i + 1]));
+  }
+  return r;
+}
+
+int TurnedTest(int trials, const std::string& only, const std::string& dump) {
+  int bad = 0, runs = 0;
+  for (const TurnedPart& tp : TurnedParts()) {
+    const Part& part = tp.part;
+    if (!only.empty() && part.name != only) continue;
+    const double L = part.size[0], D = part.size[1];
+    // Masaya değdiği doğru: ağırlık merkezinin altındaki dışbükey zarf kenarı
+    double m = 0, c = 0;
+    for (double x = 0.05; x < L; x += 0.1) m += std::pow(ProfR(tp.prof, 2, x), 2), c += x * std::pow(ProfR(tp.prof, 2, x), 2);
+    c /= m;
+    double k = 0, r0 = 0, best = 1e18;
+    for (size_t i = 0; i < tp.prof.size(); i += 2)
+      for (size_t j = i + 2; j < tp.prof.size(); j += 2) {
+        const double x0 = tp.prof[i], x1 = tp.prof[j];
+        if (x0 > c || x1 < c || x1 - x0 < 1e-6) continue;
+        const double kk = (tp.prof[j + 1] - tp.prof[i + 1]) / (x1 - x0), rr = tp.prof[i + 1] - kk * x0;
+        bool under = true;
+        for (size_t q = 0; q < tp.prof.size(); q += 2) under = under && tp.prof[q + 1] <= rr + kk * tp.prof[q] + 1e-6;
+        if (under && rr + kk * c < best) best = rr + kk * c, k = kk, r0 = rr;
+      }
+    if (part.name == "flans" || part.name == "kasnak") k = 0, r0 = D / 2;  // altına destek konmuş
+    const double al = std::atan(k), ca = std::cos(al), sa = std::sin(al);  // eksen yukarı doğru eğik: z = r0*ca + ...
+    for (int t = std::getenv("PV_ONLY") ? std::atoi(std::getenv("PV_ONLY")) : 0; t < trials; ++t) {
+      std::mt19937 rng(300 + t * 19 + (unsigned)part.name.size());
+      std::normal_distribution<double> G(0, 1);
+      std::uniform_real_distribution<double> U(0, 1);
+      ViewPhoto ph[2];
+      double msA = 0;
+      bool ok = true;
+      const int bg = t % 3, metal = bg == 1 ? 1 : (bg == 2 ? 0 : (t % 2 ? 2 : 0));
+      for (int v = 0; v < (L > 1.5 * D ? 1 : 2) && ok; ++v) {
+        const int W = 1920, H = 2560;
+        Scene s;
+        const double big = std::max(L, D), field = big < 90 ? 210 : big < 170 ? 320 : 470;
+        s.f = 0.78 * H;
+        s.cx = 0.5 * (W - 1), s.cy = 0.5 * (H - 1);
+        s.H = field * s.f / W;
+        const double tilt = 5 * U(rng) * kPi / 180, az = 2 * kPi * U(rng);
+        s.nx = std::sin(tilt) * std::cos(az), s.ny = std::sin(tilt) * std::sin(az);
+        const double ox = s.H * s.nx, oy = s.H * s.ny;
+        const double rot = (v == 0 && t % 3 == 2 ? kPi / 2 : 0) + 0.1 * G(rng);
+        s.px = ox + 6 * G(rng), s.py = oy + field * 0.10 + 4 * G(rng);
+        // satır: parça ekseni (x boyunca), sütun: masa ekseni (x sağ, y yukarı, z)
+        const double cr = std::cos(rot), sr = std::sin(rot), roll = 2 * kPi * U(rng) * (part.name == "delikmil" ? 0 : 1);
+        double ex[3], ey[3], ez[3];  // parçanın x, y, z eksenleri masada
+        if (v == 0) {
+          const double a[3] = {cr * ca, sr * ca, sa}, b[3] = {-sr, cr, 0}, n[3] = {-cr * sa, -sr * sa, ca};
+          for (int q = 0; q < 3; ++q) ex[q] = a[q], ey[q] = std::cos(roll) * b[q] + std::sin(roll) * n[q], ez[q] = -std::sin(roll) * b[q] + std::cos(roll) * n[q];
+          if (part.name == "delikmil")
+            for (int q = 0; q < 3; ++q) ey[q] = n[q], ez[q] = -b[q];  // delik ekseni yukarı bakar
+        } else {
+          // Sağ uç yukarı
+          const double a[3] = {0, 0, 1}, b[3] = {cr, sr, 0}, n[3] = {-sr, cr, 0};
+          for (int q = 0; q < 3; ++q) ex[q] = a[q], ey[q] = b[q], ez[q] = n[q];
+        }
+        for (int q = 0; q < 3; ++q) s.M[0][q] = ex[q], s.M[1][q] = ey[q], s.M[2][q] = ez[q];
+        // Yatık: eksen x = c'de masadan r0*cos + ... yükseklikte
+        const double zc = v == 0 ? r0 * ca + c * k * ca + 0.0 : 0;
+        for (int q = 0; q < 3; ++q) s.off[q] = (q == 0 ? (v == 0 ? c : 0) : 0) - (v == 0 ? s.M[q][2] * zc : 0);
+        s.coinR = 26.15 / 2, s.coinT = 1.9;
+        s.coinX = ox - field * 0.32 + 3 * G(rng);
+        s.coinY = oy - field * 0.34 * H / W + 3 * G(rng);
+        s.bg = bg, s.metal = metal;
+        s.lightX = 0.2 * G(rng), s.lightY = 0.2 * G(rng), s.shadow = 0.35 * U(rng), s.noise = 2 + 2 * U(rng), s.blur = U(rng) < 0.5 ? 1 : 2;
+        ok = Shoot(part, s, part.name + "_t" + std::to_string(t) + (v ? "_uc" : "_yan"), dump, 11 * t + v + 1, ox, oy, rng, ph[v], msA);
+      }
+      ++runs;
+      if (!ok) {
+        ++bad;
+        continue;
+      }
+      if (std::getenv("PV_TWO")) ph[1].present = false;
+      FuseOptions fo;
+      if (const char* r = std::getenv("PV_ROUND")) fo.roundStep = std::atof(r);
+      const auto t0 = std::chrono::steady_clock::now();
+      const FuseResult f = FuseTurned(ph[0], ph[1], fo);
+      const double msB = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+      if (!f.ok) {
+        std::printf("%s #%d: birlestirme basarisiz\n", part.name.c_str(), t);
+        ++bad;
+        continue;
+      }
+      // Profil farkı (sağ-sol yönü serbest)
+      double wd[2] = {0, 0}, vol = 0;
+      for (int fl = 0; fl < 2; ++fl)
+        for (double x = 0.0025; x < 1; x += 0.005) {
+          const double a = ProfR(tp.prof, 2, x * L), b = ProfR(f.profile, 3, (fl ? 1 - x : x) * f.size[0]);
+          wd[fl] += std::fabs(a * a - b * b);
+          if (!fl) vol += a * a;
+        }
+      const int fl = wd[1] < wd[0];
+      const double e = std::max(std::fabs(f.size[0] - L), std::fabs(f.size[1] - D));
+      std::printf("%-9s #%d  boy %.2f (%g) cap %.2f (%g) hata %.2f profil %%%.2f%s | tahmin ±%.2f %.2f | fark %.2f%s | yatis %.2f (%.2f)%s%s | kose %zu (%zu) | %.0f + %.0f ms\n", part.name.c_str(), t, f.size[0], L, f.size[1], D, e,
+                  100 * wd[fl] / vol, fl ? " ters" : "", f.error[0], f.error[1], f.diff[1], f.mismatch[1] ? " UYUSMAZ" : "", f.tiltDeg, al * 180 / kPi, f.endFlipped ? " ucters" : "", f.notRound ? " YUVARLAKDEGIL" : "",
+                  f.profile.size() / 3, tp.prof.size() / 2, msA, msB);
+      if (e > 1 || 100 * wd[fl] / vol > 4) ++bad;
+      if (std::getenv("PV_DEBUG")) {
+        for (size_t i = 0; i < f.profile.size(); i += 3) std::printf(" (%.2f Ø%.2f%s)", f.profile[i], 2 * f.profile[i + 1], std::fabs(f.profile[i + 2]) > 1e-9 ? " y" : "");
+        std::printf("\n");
+        for (int v = 0; v < 2; ++v)
+          for (size_t i = 1; i < f.view[v].loops.size(); ++i) {
+            const FitLoop& l = f.view[v].loops[i];
+            if (l.circle) std::printf("   %s daire %.2f %.2f cap %.2f%s (eksenden %.2f, %.1f derece)\n", v ? "yan" : "uc", l.cx, l.cy, 2 * l.r, l.inner ? " ic" : "", std::hypot(l.cx - f.size[1] / 2, l.cy - f.size[1] / 2),
+                                      std::atan2(l.cy - f.size[1] / 2, l.cx - f.size[1] / 2) * 180 / kPi);
+          }
+      }
+#ifdef WITH_OCCT
+      const char* dir = std::getenv("PV_OUT");
+      const stepviewer::PhotoCadResult r = Build(f, std::string(dir ? dir : "/tmp") + "/" + part.name + "_" + std::to_string(t) + ".step");
+      double tv = 0;
+      {
+        std::uniform_real_distribution<double> U1(0, 1);
+        std::mt19937 r2(5);
+        int in = 0;
+        for (int i = 0; i < 400000; ++i) {
+          const double q[3] = {U1(r2) * L, (U1(r2) - 0.5) * D, (U1(r2) - 0.5) * D};
+          in += Within(part.p, q);
+        }
+        tv = L * D * D * in / 400000.0;
+      }
+      std::printf("   kati: %s %s hacim %.0f (gercek %.0f, fark %%%.2f)\n", r.ok ? "tamam" : "HATA", r.error.c_str(), r.volume, tv, 100 * (r.volume - tv) / tv);
+      if (!r.ok) ++bad;
+#endif
+      std::fflush(stdout);
+    }
+  }
+  std::printf("%d denemede %d sorunlu\n", runs, bad);
+  return bad * 5 > runs;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
   int trials = 3, fixedSwap = -1;
   std::string only, dump;
+  bool turnedOnly = false;
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--part") && i + 1 < argc)
       only = argv[++i];
     else if (!std::strcmp(argv[i], "--dump") && i + 1 < argc)
       dump = argv[++i];
+    else if (!std::strcmp(argv[i], "--turned"))
+      turnedOnly = true;
     else if (!std::strcmp(argv[i], "--turn") && i + 1 < argc)
       fixedSwap = std::atoi(argv[++i]);  // ön / yan fotoğraf yanlış duruşta
     else
       trials = std::atoi(argv[i]);
   }
+  if (turnedOnly) return TurnedTest(trials, only, dump);
   std::vector<double> all;
   int bad = 0, runs = 0;
   for (const Part& part : Parts()) {
@@ -477,87 +748,7 @@ int main(int argc, char** argv) {
         s.bg = bg, s.metal = metal;
         s.lightX = 0.2 * G(rng), s.lightY = 0.2 * G(rng), s.shadow = 0.35 * U(rng), s.noise = 2 + 2 * U(rng), s.blur = U(rng) < 0.5 ? 1 : 2;
         (void)su, (void)sv;
-        std::vector<uint8_t> im;
-        const char* cache = std::getenv("PV_CACHE");
-        const std::string tag = part.name + "_" + std::to_string(t) + "_" + names[v] + (fixedSwap >= 0 ? "_w" + std::to_string(fixedSwap) : "");
-        const std::string cf = cache ? std::string(cache) + "/v3_" + tag + ".raw" : "";
-        const std::string sf = cache ? std::string(cache) + "/s3_" + tag + ".seg" : "";
-        if (FILE* in = cache && dump.empty() ? std::fopen(sf.c_str(), "rb") : nullptr) {
-          const bool got = GetPhoto(in, ph[v]);
-          std::fclose(in);
-          if (got) continue;
-          ph[v] = ViewPhoto();
-        }
-        if (FILE* in = cache ? std::fopen(cf.c_str(), "rb") : nullptr) {
-          im.resize((size_t)W * H * 4);
-          if (std::fread(im.data(), 1, im.size(), in) != im.size()) return 2;
-          std::fclose(in);
-        } else {
-          Render(part, s, W, H, im, 7 * t + v + 1);
-          if (FILE* o = cache ? std::fopen(cf.c_str(), "wb") : nullptr) {
-            std::fwrite(im.data(), 1, im.size(), o);
-            std::fclose(o);
-          }
-        }
-        const double k = s.f / s.H, hx = s.cx + (s.coinX - ox) * k, hy = s.cy + (s.coinY - oy) * k;
-        if (!dump.empty()) {
-          WritePpm(dump + "/" + tag + ".ppm", im.data(), W, H);
-          if (FILE* o = std::fopen((dump + "/" + tag + ".txt").c_str(), "w")) {
-            std::fprintf(o, "%.4f %.4f %.4f\n", hx / W, hy / H, s.coinR * k / W);
-            std::fclose(o);
-          }
-        }
-        const ImageView iv{im.data(), W, H, 4 * W};
-        const auto t0 = std::chrono::steady_clock::now();
-        const CoinFit coin = FindCoin(iv, hx + 20 * G(rng), hy + 20 * G(rng), s.coinR * k * (1 + 0.1 * G(rng)));
-        const double up[3] = {s.nx + 0.006 * G(rng), -(s.ny + 0.006 * G(rng)), std::sqrt(1 - s.nx * s.nx - s.ny * s.ny)};
-        Pose pose = coin.ok ? SolvePose(coin, 26.15, 1.9, s.f * (1 + 0.01 * G(rng)), W, H, std::getenv("PV_NOTILT") ? nullptr : up) : Pose();
-        Rectified r0, r1;
-        SegmentOptions so;
-        ok = pose.ok && Rectify(iv, pose, 26.15, 0, 1000, r0);
-        Segmentation g0, g1;
-        if (ok) {
-          so.coinX = r0.coinX, so.coinY = r0.coinY, so.coinR = r0.coinR, so.findInner = false;
-          g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
-          if (g0.ok && TiltFromEdges(pose, coin, 26.15, 1.9, W, H, r0, g0.loops[0]) && Rectify(iv, pose, 26.15, 0, 1000, r0)) {
-            so.coinX = r0.coinX, so.coinY = r0.coinY, so.coinR = r0.coinR;
-            g0 = SegmentPart({r0.rgba.data(), r0.w, r0.h, r0.w * 4}, so);
-          }
-          ok = g0.ok && Rectify(iv, pose, 26.15, g0.dominantAngle, 2600, r1);
-        }
-        if (ok) {
-          so.coinX = r1.coinX, so.coinY = r1.coinY, so.coinR = r1.coinR, so.footX = r1.footX, so.footY = r1.footY, so.findInner = true;
-          g1 = SegmentPart({r1.rgba.data(), r1.w, r1.h, r1.w * 4}, so);
-          ok = g1.ok;
-        }
-        msA += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-        if (!ok) {
-          std::printf("%s #%d %s: olcum basarisiz (para %d poz %d kontur %d %d)\n", part.name.c_str(), t, names[v], coin.ok, pose.ok, g0.ok, g1.ok);
-          break;
-        }
-        if (!dump.empty()) {
-          std::vector<uint8_t> z = r1.rgba;
-          for (const RawLoop& l : g1.loops)
-            for (size_t i = 0; i < l.pts.size(); i += 2)
-              for (int a = -1; a <= 1; ++a)
-                for (int b = -1; b <= 1; ++b) {
-                  const int X = (int)l.pts[i] + a, Y = (int)l.pts[i + 1] + b;
-                  if (X < 0 || Y < 0 || X >= r1.w || Y >= r1.h) continue;
-                  uint8_t* q = &z[4 * ((size_t)Y * r1.w + X)];
-                  q[0] = 0, q[1] = 220, q[2] = l.inner ? 255 : 0;
-                }
-          WritePpm(dump + "/" + tag + "_duz.ppm", z.data(), r1.w, r1.h);
-        }
-        ViewPhoto& q = ph[v];
-        q.present = true;
-        q.loops = g1.loops;
-        q.mm = r1.mm;
-        q.footX = r1.footX, q.footY = r1.footY, q.coinX = r1.coinX, q.coinY = r1.coinY;
-        q.pose = pose;
-        if (FILE* o = cache ? std::fopen(sf.c_str(), "wb") : nullptr) {
-          PutPhoto(o, q);
-          std::fclose(o);
-        }
+        ok = Shoot(part, s, part.name + "_" + std::to_string(t) + "_" + names[v] + (fixedSwap >= 0 ? "_w" + std::to_string(fixedSwap) : ""), dump, 7 * t + v + 1, ox, oy, rng, ph[v], msA);
       }
       ++runs;
       if (!ok) {

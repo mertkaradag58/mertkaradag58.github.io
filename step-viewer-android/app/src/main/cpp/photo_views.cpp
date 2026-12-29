@@ -3,8 +3,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <memory>
@@ -787,10 +785,6 @@ bool Rebuild(const std::vector<Seg>& in, double g, double H, const EdgeFn& fn, d
       return v[v.size() / 2];
     };
     const double zm = med(z), om = med(of), k = (H - zm) / H;
-    if (std::getenv("PV_SEG") && s.arc)
-      for (int i = 0; i < m; ++i) std::fprintf(stderr, "     z %.2f of %.2f -> %.2f %.2f\n", z[i], of[i], px[i], py[i]);
-    if (std::getenv("PV_SEG"))
-      std::fprintf(stderr, "   %s (%.2f %.2f)-(%.2f %.2f) n %.2f %.2f z %.2f of %.2f -> c %.2f\n", s.arc ? "yay" : "dogru", s.x0, s.y0, s.x1, s.y1, s.nx, s.ny, zm, om, (s.nx * s.x0 + s.ny * s.y0) * k + om);
     s.w = med(w);
     const double spread = *std::max_element(z.begin(), z.end()) - *std::min_element(z.begin(), z.end());
     const bool flat = s.rim && flatRims;
@@ -996,7 +990,7 @@ bool Rebuild(const std::vector<Seg>& in, double g, double H, const EdgeFn& fn, d
 
 // Ham konturun noktaları (çevrilmiş, masa düzleminde) kendi yüksekliklerine indirilip daireye
 // uydurulur: derin deliğin merceği, üst + alt ağzın yaylarından tam daireye tamamlanır.
-bool CircleOf(const State& s, const RawLoop& raw, const EdgeFn& fn, bool flat, FitLoop& out, double* quality) {
+bool CircleOf(const State& s, const RawLoop& raw, const EdgeFn& fn, bool flat, FitLoop& out, double* quality, bool loose = false) {
   const size_t n = raw.pts.size() / 2;
   if (n < 12) return false;
   const double c = std::cos(s.rot0), sn = std::sin(s.rot0), k0 = s.ph->mm * s.g;
@@ -1038,7 +1032,7 @@ bool CircleOf(const State& s, const RawLoop& raw, const EdgeFn& fn, bool flat, F
   CircleFit cf;
   if (!FitCirclePoints(pts, w, std::max(0.06, s.ph->mm), cf)) return false;
   const double full = raw.hole && !flat ? 0.25 : 0.88;
-  if (cf.coverage < full || cf.gap > (raw.hole ? 0.6 : 0.15)) return false;
+  if (cf.coverage < (loose ? 0.22 : full) || cf.gap > (loose ? 0.72 : (raw.hole ? 0.6 : 0.15))) return false;
   const double tol = cf.coverage > 0.85 ? std::max({0.3, 3 * s.ph->mm, 0.03 * cf.r}) : std::max({0.22, 2 * s.ph->mm, 0.03 * cf.r});
   if (cf.p90 > (flat ? 2 * tol : tol)) return false;
   out = FitLoop();
@@ -1557,13 +1551,13 @@ void FindBlocks(FuseResult& r, const FuseOptions& opt, double loose = 1) {
       }
 }
 
-void PixelFrame(const State& s, double du, double dv, double* o) {
+void PixelFrame(const State& s, const ViewPhoto& ph, double du, double dv, double* o) {
   // Ham konturun kutusu (piksel) -> görünüş ölçüsü
   const double c = std::cos(s.rot0), sn = std::sin(s.rot0);
   Box b;
-  const std::vector<double>& p = s.ph->loops[0].pts;
+  const std::vector<double>& p = ph.loops[0].pts;
   for (size_t i = 0; i + 1 < p.size(); i += 2) {
-    const double x = p[i] - s.ph->footX, y = p[i + 1] - s.ph->footY;
+    const double x = p[i] - ph.footX, y = p[i + 1] - ph.footY;
     double u, v;
     s.turn.Fwd(c * x + sn * y, -sn * x + c * y, u, v);
     b.Add(u, v);
@@ -1571,8 +1565,8 @@ void PixelFrame(const State& s, double du, double dv, double* o) {
   auto px = [&](double u, double v, double& X, double& Y) {
     double x, y;
     s.turn.Inv(b.u0 + u / du * b.du(), b.v0 + v / dv * b.dv(), x, y);
-    X = c * x - sn * y + s.ph->footX;
-    Y = sn * x + c * y + s.ph->footY;
+    X = c * x - sn * y + ph.footX;
+    Y = sn * x + c * y + ph.footY;
   };
   double x0, y0, x1, y1, x2, y2;
   px(0, 0, x0, y0);
@@ -1604,7 +1598,7 @@ FuseResult FuseViews(const ViewPhoto input[3], const FuseOptions& opt) {
     if (photos[v].pose.tiltSigma <= 0) photos[v].pose.tiltSigma = 0.6;
     FitResult fr = FitLoops(photos[v].loops, o);
     if (!fr.ok) return res;
-    if (!fr.loops[0].circle && !std::getenv("PV_NOFOOT")) {
+    if (!fr.loops[0].circle) {
       Poly raw = photos[v].loops[0].pts;
       for (size_t k = 0; k + 1 < raw.size(); k += 2) raw[k] = (raw[k] - o.footX) * o.mm, raw[k + 1] = (raw[k + 1] - o.footY) * o.mm;
       double big = 0;
@@ -1899,7 +1893,6 @@ FuseResult FuseViews(const ViewPhoto input[3], const FuseOptions& opt) {
       if (st[v].on) c += 0.012 * (double)(st[v].cur.v.size() / 3);
     c += plain(st[1].rot + 4 * st[1].back) + plain(st[2].rot + 4 * st[2].back);
     for (int ax = 0; ax < 3; ++ax) c += 0.04 * (double)std::min(lonely(ax, 0).size(), lonely(ax, 1).size());
-    if (std::getenv("PV_TRACE")) std::fprintf(stderr, "  yol %d: artik %.3f bedel %.3f\n", method, fit, c);
     if (c >= best.cost - 1e-3) return;
     best.ok = true, best.cost = c, best.fit = fit, best.off = off, best.method = method;
     for (int v = 0; v < 3; ++v) {
@@ -1918,8 +1911,6 @@ FuseResult FuseViews(const ViewPhoto input[3], const FuseOptions& opt) {
         if (st[v].on && (size[kAxis[v][2]] > 0.8 * st[v].H || !outline(st[v], edges(v, method), tol))) return false;
       balance();
       fuseSize();
-      if (std::getenv("PV_TRACE"))
-        std::fprintf(stderr, "  %d it %d: %.2f %.2f %.2f  g %.4f %.4f %.4f  \n", method, it, size[0], size[1], size[2], st[0].g, st[1].g, st[2].g);
       if (it >= 3) keep(method);
       if (it > 4 && std::fabs(old[0] - size[0]) + std::fabs(old[1] - size[1]) + std::fabs(old[2] - size[2]) < 0.01) left = 1;
     }
@@ -2007,7 +1998,6 @@ FuseResult FuseViews(const ViewPhoto input[3], const FuseOptions& opt) {
       bool ok = false;
       for (int side = 0; side < 2; ++side)
         if (m.side == side || m.side == 2) ok |= st[kSeen[m.ax][side].v].on && shift(kSeen[m.ax][side].v, kSeen[m.ax][side].k, m.from, m.to, size[m.ax]);
-      if (std::getenv("PV_TRACE")) std::fprintf(stderr, "  dene eksen %d taraf %d %.2f -> %.2f\n", m.ax, m.side, m.from, m.to);
       const double was = best.cost;
       if (ok) run(1);
       if (best.cost < was - 1e-3) {
@@ -2148,7 +2138,7 @@ FuseResult FuseViews(const ViewPhoto input[3], const FuseOptions& opt) {
     f.rot = st[v].rot;
     f.back = st[v].back;
     f.noise = st[v].noise;
-    PixelFrame(st[v], du, dv, f.toPixel);
+    PixelFrame(st[v], input[v], du, dv, f.toPixel);
   }
   FindBlocks(res, opt);
   res.hullVolume = HullVolume(res);
@@ -2178,6 +2168,18 @@ double MaxRadius(const std::vector<ProfilePoint>& p, double s0, double s1) {
   return r;
 }
 
+// s noktasındaki yarıçap (kademede büyük olan)
+double RadiusAt(const std::vector<ProfilePoint>& p, double s) {
+  double r = 0;
+  for (size_t i = 0; i + 1 < p.size(); ++i) {
+    const double a = p[i].s, b = p[i + 1].s;
+    if (s < std::min(a, b) - 1e-9 || s > std::max(a, b) + 1e-9) continue;
+    const double t = std::fabs(b - a) < 1e-9 ? (p[i].r > p[i + 1].r ? 0 : 1) : (s - a) / (b - a);
+    r = std::max(r, p[i].r + t * (p[i + 1].r - p[i].r));
+  }
+  return r;
+}
+
 double Median2(std::vector<double> v, double q) {
   const size_t k = std::min(v.size() - 1, (size_t)(q * (double)v.size()));
   std::nth_element(v.begin(), v.begin() + (long)k, v.end());
@@ -2188,38 +2190,159 @@ struct Turned {
   double H = 0, mm = 1;
   std::vector<double> x, y;          // kontur (mm, ayağa göre; x eksen doğrultusunda, y yukarı)
   std::vector<double> nx, ny;        // dışa normal
-  std::vector<ProfilePoint> half[2];
+  std::vector<ProfilePoint> side[2]; // alın dışındaki noktalar: eksenin üstü / altı
+  std::vector<ProfilePoint> half[2]; // soldan sağa sıralı yarım profil noktaları
+  double spread = 0;                 // alın çemberlerinin bir düzleme oturma hatası (mm)
   Axis3 ax;
 };
 
-void MapHalves(Turned& t, const std::vector<ProfilePoint>& prof, double L0) {
+// Konturun her noktasını parçanın yüzeyindeki yerine taşır. Yanal yüzeyde ışın yüzeye teğettir
+// (eksene en yakın geçiş yarıçapı verir); alınlarda görünen çizgi alın çemberinin üst ya da alt
+// yayıdır: ışının o yarıçaplı silindirle kesişimi, hepsi aynı s'te olmalıdır.
+void MapHalves(Turned& t, const std::vector<ProfilePoint>& prof) {
   const Axis3& a = t.ax;
-  const double n = std::sqrt(1 + a.w * a.w + a.b * a.b), ux = 1 / n, uy = a.w / n, uz = a.b / n;  // eksen birim yönü
-  t.half[0].clear();
-  t.half[1].clear();
-  for (size_t i = 0; i < t.x.size(); ++i) {
+  const double n = std::sqrt(1 + a.w * a.w + a.b * a.b), u[3] = {1 / n, a.w / n, a.b / n};
+  const size_t N = t.x.size();
+  std::vector<double> rc(N), sc(N), qa(N), du(N), wuu(N), kk(N);
+  std::vector<int> side(N), disc(N, -1);
+  for (size_t i = 0; i < N; ++i) {
     // Işın C + k d, C = (0, 0, H), d = (x, y, -H); eksen A + s u, A = (0, y, z0)
-    const double d[3] = {t.x[i], t.y[i], -t.H}, w[3] = {0, -a.y, t.H - a.z0};  // C - A
-    const double du = d[0] * ux + d[1] * uy + d[2] * uz, wu = w[0] * ux + w[1] * uy + w[2] * uz;
-    double pd[3], pw[3];
-    const double u[3] = {ux, uy, uz};
-    for (int k = 0; k < 3; ++k) pd[k] = d[k] - du * u[k], pw[k] = w[k] - wu * u[k];
-    const double A = pd[0] * pd[0] + pd[1] * pd[1] + pd[2] * pd[2], B = pd[0] * pw[0] + pd[1] * pw[1] + pd[2] * pw[2],
-                 C = pw[0] * pw[0] + pw[1] * pw[1] + pw[2] * pw[2];
-    const double k0 = -B / A, rc = std::sqrt(std::max(0.0, C - B * B / A));  // eksene en yakın geçiş
-    double k = k0, r = rc;
-    const int side = t.y[i] - (a.y + a.w * t.x[i]) * t.H / std::max(1.0, t.H - a.z0) >= 0 ? 0 : 1;
-    if (std::fabs(t.nx[i]) > 0.75 && !prof.empty()) {
-      // Alın çemberi: ışının büyük yarıçaplı silindirle kesişimi; ayaktan uzağa bakan alında üst,
-      // ayağa bakanda alt nokta
-      const double s0 = wu + k0 * du, R = MaxRadius(prof, s0 - 0.02 * L0 - 1.2, s0 + 0.02 * L0 + 1.2);
-      if (R > rc) {
-        const double q = std::sqrt((R * R - rc * rc) / A);
-        k = k0 + (t.nx[i] * t.x[i] > 0 ? -q : q);
-        r = R;
-      }
+    const double d[3] = {t.x[i], t.y[i], -t.H}, w[3] = {0, -a.y, t.H - a.z0};
+    du[i] = d[0] * u[0] + d[1] * u[1] + d[2] * u[2];
+    const double wu = wuu[i] = w[0] * u[0] + w[1] * u[1] + w[2] * u[2];
+    double A = 0, B = 0, C = 0;
+    for (int k = 0; k < 3; ++k) {
+      const double pd = d[k] - du[i] * u[k], pw = w[k] - wu * u[k];
+      A += pd * pd, B += pd * pw, C += pw * pw;
     }
-    t.half[side].push_back({wu + k * du, r});
+    kk[i] = -B / A;
+    qa[i] = A;
+    rc[i] = std::sqrt(std::max(0.0, C - B * B / A));
+    sc[i] = wu + kk[i] * du[i];
+    // Üst / alt yarı: ışın eksenin hangi yanından geçiyor (d x u'nun yönü)
+    const double cx = d[1] * u[2] - d[2] * u[1], cy = d[2] * u[0] - d[0] * u[2], cz = d[0] * u[1] - d[1] * u[0];
+    side[i] = cx * w[0] + cy * w[1] + cz * w[2] < 0 ? 0 : 1;
+  }
+  auto onDisc = [&](size_t i, double R, double sg, double at) {
+    const double q = R > rc[i] ? std::sqrt((R * R - rc[i] * rc[i]) / qa[i]) : 0;
+    const bool facing = sg * (wuu[i] - at) > 0;  // alın kameraya bakıyor: görünen dış çizgi alt yay
+    return wuu[i] + (kk[i] + (facing ? q : -q)) * du[i];
+  };
+  struct Run {
+    size_t a, n;
+    double s, r0, r1;  // r0 / r1: konturdaki önceki / sonraki yarıçap (alt yarıda eksi)
+  };
+  std::vector<Run> runs;
+  double sum = 0, cnt = 0;
+  if (!prof.empty()) {
+    size_t st = 0;
+    while (st < N && std::fabs(t.nx[st]) > 0.75) ++st;
+    for (size_t k = 0; k < N;) {
+      size_t i = (st + k) % N;
+      if (std::fabs(t.nx[i]) <= 0.75) {
+        ++k;
+        continue;
+      }
+      size_t m = 0;
+      const double sg = t.nx[i] > 0 ? 1 : -1;
+      while (k + m < N && std::fabs(t.nx[(i + m) % N]) > 0.75 && t.nx[(i + m) % N] * sg > 0) ++m;
+      k += m;
+      if (m < 4) continue;
+      const double at = sc[(i + m / 2) % N];
+      // Alnın ait olduğu silindir: dışa bakan yönün tersinde
+      std::vector<double> near;
+      for (double reach : {2.2, 4.0, 8.0}) {
+        for (const ProfilePoint& q : prof)
+          if ((q.s - at) * -sg > -0.6 && (q.s - at) * -sg < reach) near.push_back(q.r);
+        if (near.size() >= 2) break;
+        near.clear();
+      }
+      if (near.empty()) continue;
+      double R = Median2(near, 0.7);
+      double hi = 0;
+      for (size_t q = 0; q < m; ++q) hi = std::max(hi, rc[(i + q) % N]);
+      R = std::max(R, hi);
+      // Işınla kesişim, sonra komşulara doğru uzat
+      double c = at;
+      std::vector<double> v;
+      for (int pass = 0; pass < 2; ++pass) {
+        v.clear();
+        for (size_t q = 0; q < m; ++q) v.push_back(onDisc((i + q) % N, R, sg, c));
+        c = Median2(v, 0.5);
+      }
+      double dev = 0;
+      for (double q : v) dev += std::min(4.0, std::fabs(q - c));
+      dev /= (double)m;
+      const double tol = 0.22 + 1.6 * t.mm;
+      if (dev > 3 * tol && m * t.mm > 3) {
+        // Kubbe / koni ucu: alın çemberi değil
+        double tangent = 0;
+        for (size_t q = 0; q < m; ++q) tangent += std::fabs(sc[(i + q) % N] - at) / (double)m;
+        if (tangent > 1.5) continue;
+      }
+      sum += dev * (double)m, cnt += (double)m;
+      size_t b = i, e = m;
+      for (int dir = 0; dir < 2; ++dir)
+        for (size_t q = 1, miss = 0; q < N / 6 && miss < 3; ++q) {
+          const size_t j = dir ? (i + m - 1 + q) % N : (i + N - q) % N;
+          if (disc[j] >= 0 || rc[j] > R + tol) break;
+          if (std::fabs(onDisc(j, R, sg, c) - c) > tol || (rc[j] > R - 0.05 && q > 2)) {
+            ++miss;
+            continue;
+          }
+          miss = 0;
+          if (dir)
+            e = (j + N - b) % N + 1;
+          else
+            e += (b + N - j) % N, b = j;
+        }
+      if (e >= N / 2) continue;
+      const size_t before = (b + N - 1) % N, after = (b + e) % N;
+      for (size_t q = 0; q < e; ++q) disc[(b + q) % N] = (int)runs.size();
+      Run r{b, e, c, side[before] ? -rc[before] : rc[before], side[after] ? -rc[after] : rc[after]};
+      // Büyük çap tarafı tam R
+      if (std::fabs(std::fabs(r.r0) - R) < 3 * tol) r.r0 = r.r0 < 0 ? -R : R;
+      if (std::fabs(std::fabs(r.r1) - R) < 3 * tol) r.r1 = r.r1 < 0 ? -R : R;
+      runs.push_back(r);
+    }
+  }
+  t.spread = cnt > 0 ? sum / cnt : 0;
+  for (int h = 0; h < 2; ++h) t.side[h].clear(), t.half[h].clear();
+  // Kontur sırasıyla: sol uçtan sağ uca iki yol
+  std::vector<std::pair<ProfilePoint, int>> path;  // nokta, yarı
+  std::vector<size_t> cut;                          // eksenin geçildiği yerler
+  size_t from = 0;
+  for (size_t i = 0; i < N; ++i)
+    if (disc[i] < 0 && disc[(i + N - 1) % N] >= 0) from = i;
+  for (size_t k = 0; k < N; ++k) {
+    const size_t i = (from + k) % N;
+    if (disc[i] < 0) {
+      t.side[side[i]].push_back({sc[i], rc[i]});
+      path.push_back({{sc[i], rc[i]}, side[i]});
+      continue;
+    }
+    const Run& r = runs[(size_t)disc[i]];
+    if (i != r.a) continue;
+    const int m = std::max(2, (int)std::ceil(std::fabs(r.r1 - r.r0) / (1.5 * t.mm)));
+    if (r.r0 * r.r1 < 0) {  // uç alın: iki yarının köşesi
+      path.push_back({{r.s, std::fabs(r.r0)}, r.r0 < 0});
+      path.push_back({{r.s, std::fabs(r.r1)}, r.r1 < 0});
+      continue;
+    }
+    for (int q = 0; q <= m; ++q) path.push_back({{r.s, std::fabs(r.r0 + (r.r1 - r.r0) * q / m)}, r.r0 < 0});
+  }
+  for (int h = 0; h < 2; ++h) {
+    // En uzun kesintisiz aynı yarı dizisi
+    size_t bestAt = 0, bestLen = 0;
+    const size_t P = path.size();
+    for (size_t i = 0; i < P; ++i) {
+      if (path[i].second != h || path[(i + P - 1) % P].second == h) continue;
+      size_t len = 0;
+      while (len < P && path[(i + len) % P].second == h) ++len;
+      if (len > bestLen) bestLen = len, bestAt = i;
+    }
+    for (size_t q = 0; q < bestLen; ++q) t.half[h].push_back(path[(bestAt + q) % P].first);
+    if (t.half[h].size() > 1 && t.half[h].front().s > t.half[h].back().s) std::reverse(t.half[h].begin(), t.half[h].end());
   }
 }
 
@@ -2262,11 +2385,11 @@ void Rest(const std::vector<ProfilePoint>& p, double& at0, double& slope) {
   for (const ProfilePoint& q : h) at0 = std::max(at0, q.r);
   for (size_t i = 0; i + 1 < h.size(); ++i)
     if (c >= h[i].s && c <= h[i + 1].s) {
+      // Eksene dik ölçülen r için: z0 + s sin a = r cos a, yani dr/ds = tan a
       const double k = (h[i + 1].r - h[i].r) / std::max(1e-9, h[i + 1].s - h[i].s);
-      // Eğik duran parçada r, eksene dik: z = r / cos
-      const double cs = std::sqrt(std::max(0.05, 1 - k * k));
-      slope = std::fabs(k) < 0.7 ? k / cs : 0;
-      at0 = (h[i].r - k * h[i].s) / (cs > 0 ? 1 : 1);
+      if (std::fabs(k) > 0.95) return;
+      slope = k;
+      at0 = h[i].r - k * h[i].s;
       return;
     }
 }
@@ -2388,79 +2511,102 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
     Turned t;
   } best;
   for (int axis = 0; axis < 2; ++axis) {
-    Try q;
-    q.rot = rot0 + axis * kPi / 2;
-    const double cs = std::cos(q.rot), sn = std::sin(q.rot);
-    Turned& t = q.t;
-    t.H = H, t.mm = side.mm;
-    const size_t n = c0.size() / 2;
-    double area = 0;
-    for (size_t i = 0; i < n; ++i) {
-      t.x.push_back(cs * c0[2 * i] + sn * c0[2 * i + 1]);
-      t.y.push_back(-sn * c0[2 * i] + cs * c0[2 * i + 1]);
+    Try base;
+    base.rot = rot0 + axis * kPi / 2;
+    const double cs = std::cos(base.rot), sn = std::sin(base.rot);
+    {
+      Turned& t = base.t;
+      t.H = H, t.mm = side.mm;
+      const size_t n = c0.size() / 2;
+      double area = 0;
+      for (size_t i = 0; i < n; ++i) {
+        t.x.push_back(cs * c0[2 * i] + sn * c0[2 * i + 1]);
+        t.y.push_back(-sn * c0[2 * i] + cs * c0[2 * i + 1]);
+      }
+      for (size_t i = 0; i < n; ++i) {
+        const size_t j = (i + 1) % n;
+        area += t.x[i] * t.y[j] - t.x[j] * t.y[i];
+      }
+      const double sg = area > 0 ? 1 : -1;
+      const size_t d = std::max<size_t>(3, n / 200);
+      for (size_t i = 0; i < n; ++i) {
+        const size_t a = (i + n - d) % n, e = (i + d) % n;
+        const double dx = t.x[e] - t.x[a], dy = t.y[e] - t.y[a], l = std::max(1e-9, std::hypot(dx, dy));
+        t.nx.push_back(sg * dy / l);
+        t.ny.push_back(-sg * dx / l);
+      }
     }
     Box b;
-    for (size_t i = 0; i < n; ++i) {
-      b.Add(t.x[i], t.y[i]);
-      const size_t j = (i + 1) % n;
-      area += t.x[i] * t.y[j] - t.x[j] * t.y[i];
-    }
-    const double sg = area > 0 ? 1 : -1;
-    const size_t d = std::max<size_t>(3, n / 200);
-    for (size_t i = 0; i < n; ++i) {
-      const size_t a = (i + n - d) % n, e = (i + d) % n;
-      const double dx = t.x[e] - t.x[a], dy = t.y[e] - t.y[a], l = std::max(1e-9, std::hypot(dx, dy));
-      t.nx.push_back(sg * dy / l);
-      t.ny.push_back(-sg * dx / l);
-    }
-    double R = 0.5 * b.dv() * H / (H + 0.5 * b.dv());
+    for (size_t i = 0; i < base.t.x.size(); ++i) b.Add(base.t.x[i], base.t.y[i]);
+    const double R = 0.5 * b.dv() * H / (H + 0.5 * b.dv());
     if (R > 0.4 * H) continue;
-    t.ax.z0 = R;
-    t.ax.y = 0.5 * (b.v0 + b.v1) * (H - R) / H;
-    std::vector<ProfilePoint> prof;
-    double asym = 1e9, L0 = b.du();
-    for (int it = 0; it < 14; ++it) {
-      MapHalves(t, prof, L0);
-      if (t.half[0].size() < 20 || t.half[1].size() < 20) break;
-      std::vector<double> ss;
-      for (auto& h : t.half)
-        for (const ProfilePoint& p : h) ss.push_back(p.s);
-      const double s0 = Median2(ss, 0.004), s1 = Median2(ss, 0.996);
-      L0 = s1 - s0;
-      if (!(L0 > 0.5)) break;
-      const int bins = 120;
-      const std::vector<ProfilePoint> A = Envelope(t.half[0], s0, s1, bins), B = Envelope(t.half[1], s0, s1, bins);
-      // Eksen düzeltmesi: iki yarının farkı
-      double sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, e = 0, ne = 0;
-      std::vector<ProfilePoint> mid;
-      std::vector<double> diff;
-      for (size_t i = 0, j = 0; i < A.size(); ++i) {
-        while (j < B.size() && B[j].s < A[i].s - 1e-6) ++j;
-        if (j >= B.size() || std::fabs(B[j].s - A[i].s) > 1e-6) continue;
-        mid.push_back({A[i].s, 0.5 * (A[i].r + B[j].r)});
-        diff.push_back(0.5 * (A[i].r - B[j].r));
+    // Parça iki noktasına yaslanıp eğik durur; altına destek konmuşsa ekseni masaya paraleldir
+    Try mode[2];
+    for (int level = 0; level < 2; ++level) {
+      Try q = base;
+      Turned& t = q.t;
+      t.ax.z0 = R;
+      t.ax.y = 0.5 * (b.v0 + b.v1) * (H - R) / H;
+      std::vector<ProfilePoint> prof;
+      double asym = 1e9, L0 = b.du(), slope = 0;
+      for (int it = 0; it < 14; ++it) {
+        MapHalves(t, prof);
+        if (t.side[0].size() < 20 || t.side[1].size() < 20) break;
+        std::vector<double> ss;
+        for (auto& h : t.side)
+          for (const ProfilePoint& p : h) ss.push_back(p.s);
+        const double s0 = Median2(ss, 0.004), s1 = Median2(ss, 0.996);
+        L0 = s1 - s0;
+        if (!(L0 > 0.5)) break;
+        const int bins = (int)Clamp(L0 / 0.5, 24, 160);
+        const std::vector<ProfilePoint> A = Envelope(t.side[0], s0, s1, bins), B = Envelope(t.side[1], s0, s1, bins);
+        // Eksen düzeltmesi: iki yarının farkı
+        double sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, e = 0, ne = 0;
+        std::vector<ProfilePoint> mid;
+        std::vector<double> diff;
+        for (size_t i = 0, j = 0; i < A.size(); ++i) {
+          while (j < B.size() && B[j].s < A[i].s - 1e-6) ++j;
+          if (j >= B.size() || std::fabs(B[j].s - A[i].s) > 1e-6) continue;
+          mid.push_back({A[i].s, 0.5 * (A[i].r + B[j].r)});
+          diff.push_back(0.5 * (A[i].r - B[j].r));
+        }
+        if (mid.size() < 8) break;
+        const double md = Median2(diff, 0.5);
+        for (size_t i = 0; i < mid.size(); ++i) {
+          const double w = 1 / (1 + Sq((diff[i] - md) / 0.3));
+          sw += w, sx += w * mid[i].s, sy += w * diff[i], sxx += w * Sq(mid[i].s), sxy += w * mid[i].s * diff[i];
+          e += std::min(3.0, std::fabs(diff[i])), ne += 1;
+        }
+        const double det = sw * sxx - sx * sx, k1 = std::fabs(det) > 1e-9 ? (sw * sxy - sx * sy) / det : 0, k0 = (sy - k1 * sx) / sw;
+        t.ax.y += k0;
+        t.ax.w += Clamp(k1, -0.05, 0.05);
+        asym = e / ne;
+        // Tek başına sıçrayan aralıklar (alın kenarına düşen nokta) ayıklanır
+        prof.clear();
+        for (size_t i = 0; i < mid.size(); ++i) {
+          const double a = mid[i ? i - 1 : i + 2].r, c = mid[i + 1 < mid.size() ? i + 1 : i - 2].r, m = mid[i].r;
+          const double md3 = std::max(std::min(a, m), std::min(std::max(a, m), c));
+          if (std::fabs(m - md3) < 0.4 + 0.02 * m) prof.push_back(mid[i]);
+        }
+        mid = prof;
+        if (mid.size() < 6) break;
+        double at0, sl;
+        Rest(mid, at0, sl);
+        slope = sl;
+        if (it >= 1) {
+          t.ax.z0 = level ? MaxRadius(mid, -1e18, 1e18) : at0 / std::sqrt(1 + sl * sl);
+          t.ax.b = level ? 0 : sl;
+        }
       }
-      if (mid.size() < 10) break;
-      const double md = Median2(diff, 0.5);
-      for (size_t i = 0; i < mid.size(); ++i) {
-        const double w = 1 / (1 + Sq((diff[i] - md) / 0.3));
-        sw += w, sx += w * mid[i].s, sy += w * diff[i], sxx += w * Sq(mid[i].s), sxy += w * mid[i].s * diff[i];
-        e += std::min(3.0, std::fabs(diff[i])), ne += 1;
-      }
-      const double det = sw * sxx - sx * sx, k1 = std::fabs(det) > 1e-9 ? (sw * sxy - sx * sy) / det : 0, k0 = (sy - k1 * sx) / sw;
-      t.ax.y += k0;
-      t.ax.w += Clamp(k1, -0.05, 0.05);
-      asym = e / ne;
-      prof = mid;
-      double at0, sl;
-      Rest(mid, at0, sl);
-      t.ax.z0 = it < 1 ? t.ax.z0 : at0 * std::sqrt(1 + sl * sl);
-      t.ax.b = it < 1 ? 0 : sl;
+      if (prof.empty() || !(L0 > 0.5)) continue;
+      q.asym = asym / std::max(1.0, MaxRadius(prof, -1e18, 1e18));
+      q.L = L0;
+      q.ok = t.half[0].size() > 5 && t.half[1].size() > 5;
+      mode[level] = q;
+      if (level == 0 && std::fabs(slope) < 0.02) break;
     }
-    if (prof.empty() || !(L0 > 0.5)) continue;
-    q.asym = asym / std::max(1.0, MaxRadius(prof, -1e18, 1e18));
-    q.L = L0;
-    q.ok = true;
+    Try& q = mode[1].ok && (!mode[0].ok || mode[1].t.spread + mode[1].asym * R < 0.7 * (mode[0].t.spread + mode[0].asym * R) - 0.02) ? mode[1] : mode[0];
+    if (!q.ok) continue;
     if (!best.ok || q.asym + (axis && std::fabs(q.asym - best.asym) < 0.01 && q.L < best.L ? 0.02 : 0) < best.asym) best = q;
   }
   if (!best.ok) return res;
@@ -2468,20 +2614,8 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
   // İki yarıyı ayrı ayrı çizim ögelerine çevir, uyuşuyorsa ortala
   std::vector<double> P[2];
   double ns[2] = {1e9, 1e9};
-  for (int h = 0; h < 2; ++h) {
-    std::vector<ProfilePoint> p = t.half[h];
-    // Kontur sırası korunur; soldan sağa çevrilir ve sol alından başlatılır
-    size_t lo = 0;
-    double gap = -1;
-    for (size_t i = 0; i < p.size(); ++i) {
-      const size_t j = (i + 1) % p.size();
-      const double g = std::hypot(p[j].s - p[i].s, p[j].r - p[i].r);
-      if (g > gap) gap = g, lo = j;
-    }
-    std::rotate(p.begin(), p.begin() + (long)lo, p.end());
-    if (p.front().s > p.back().s) std::reverse(p.begin(), p.end());
-    if (!FitHalf(p, t.mm, side.detail, P[h], ns[h])) P[h].clear();
-  }
+  for (int h = 0; h < 2; ++h)
+    if (!FitHalf(t.half[h], t.mm, side.detail, P[h], ns[h])) P[h].clear();
   std::vector<double> prof;
   if (!P[0].empty() && P[0].size() == P[1].size()) {
     prof = P[0];
@@ -2681,7 +2815,6 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
     const double cs = std::cos(best.rot), sn = std::sin(best.rot);
     for (size_t q = 1; q < side.loops.size(); ++q) {
       const RawLoop& raw = side.loops[q];
-      if (raw.inner && !raw.rim) continue;  // yüzeydeki ışık halkaları karışabilir
       auto local = [&](double x, double y, double z, double& u, double& v) {  // y aşağı -> parça
         const double k = (H - z) / H, X = (cs * x - sn * y) * k, Y = (-sn * x - cs * y) * k;
         u = (X - left) * kx;
@@ -2695,16 +2828,22 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
         for (int it = 0; it < 4; ++it) {
           double u, v;
           local(e.x, e.y, z, u, v);
-          const double r = MaxRadius(dn, u - 0.5, u + 0.5), h = std::sqrt(std::max(0.0, r * r - v * v));
+          const double r = RadiusAt(dn, u), h = std::sqrt(std::max(0.0, r * r - v * v));
           z = std::max(0.0, t.ax.z0 + t.ax.b * (u + left) + (top ? h : -h));
         }
         i.z = z;
         return i;
       };
       FitLoop c;
-      if (!CircleOf(s, raw, fn, raw.rim || raw.inner, c, nullptr)) continue;
+      double seen = 0;
+      if (!CircleOf(s, raw, fn, raw.rim || raw.inner, c, &seen, true)) continue;
       double u, v;
       local(c.cx, c.cy, 0, u, v);
+      if (c.r > 0.46 * D || (seen < 0.85 && std::fabs(v) > 0.07 * D + 0.3)) continue;  // az görünen yay ancak eksendeyse deliktir
+      // Yalnız kapalı görünen (dibi parlak ya da karanlık) daire, eksen üstündeyse enine deliktir;
+      // değilse yüzeydeki ışık oyunu olabilir
+      if (raw.inner && std::fabs(v) > 0.1 * D + 0.3) continue;
+      c.inner = false;
       c.cx = u, c.cy = std::fabs(v) < 0.04 * D + 0.3 ? D / 2 : D / 2 + v, c.r = opt.roundStep > 0 ? RoundTo(2 * c.r * kr, std::min(0.5, opt.roundStep)) / 2 : c.r * kr;
       if (c.r < 0.4 || c.cx < 0 || c.cx > L) continue;
       c.src = (int)q;
