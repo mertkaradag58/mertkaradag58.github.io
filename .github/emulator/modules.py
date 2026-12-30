@@ -18,7 +18,7 @@ crash("m_montaj")
 tap("Araçlar", 3, 2)
 shot("m_araclar")
 # Klavye açıkken arama sonuçları görünmeli
-type_in(0, "olc")
+type_in(0, "gecme")
 time.sleep(1)
 shot("m_arama_klavye")
 back(2)

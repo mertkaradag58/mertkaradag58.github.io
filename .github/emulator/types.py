@@ -111,6 +111,14 @@ if not find("Katı model", 2):
     time.sleep(2)
 tap("Üstten", 2, 3)
 shot("k1_ustten")
+# Deliğe dokununca delik penceresi açılmalı (delik 100 x 60 parçada 25, 24)
+cx, cy, b = center()
+for dy in (0.03, 0.06, 0.09, 0.0, -0.04):
+    tapxy(cx - 0.2 * (b[2] - b[0]), cy + dy * (b[3] - b[1]), 1.5)
+    if not find("Katı model"):
+        shot("k1_delik")
+        back()
+        break
 tap("Katı model", 2, 8)
 shot("k1_kati")
 crash("k1_kati")

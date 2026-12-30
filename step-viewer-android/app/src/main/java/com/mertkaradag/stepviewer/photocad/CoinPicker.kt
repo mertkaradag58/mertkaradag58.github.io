@@ -26,6 +26,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import com.mertkaradag.stepviewer.searchFold
 import com.mertkaradag.stepviewer.R
 import java.util.Locale
 import kotlin.math.min
@@ -160,9 +161,9 @@ class CoinPicker(private val ctx: Context, private val onChosen: (Coins.Choice) 
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                val q = s?.toString()?.trim()?.lowercase(locale).orEmpty()
+                val q = searchFold(s?.toString()?.trim().orEmpty())
                 adapter.clear()
-                adapter.addAll(labels.filter { q.isEmpty() || it.lowercase(locale).contains(q) })
+                adapter.addAll(labels.filter { q.isEmpty() || searchFold(it).contains(q) })
             }
         })
         list.setOnItemClickListener { _, _, pos, _ ->

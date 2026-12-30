@@ -117,11 +117,12 @@ def crash(where):
 def tool(name, wait=2.0, ad=None):
     """Araçlar panelinden aç."""
     tap("Araçlar", 3, 1.5)
-    b = find(name, 2)
-    if not b:
-        sh("input swipe 540 1900 540 1100 300")
-        time.sleep(0.8)
-        b = find(name, 2)
+    b = find(name)
+    for sayfa in ("Model", "Atölye", "Paylaş", "Uygulama"):
+        if b:
+            break
+        tap(sayfa, 1, 0.8)
+        b = find(name)
     if not b:
         shot("arac_yok_" + (ad or name))
         back()
