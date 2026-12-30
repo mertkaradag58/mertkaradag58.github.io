@@ -1,6 +1,17 @@
 package com.mertkaradag.stepviewer
 
+import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
+import android.view.View
+import android.view.WindowManager
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.util.Locale
+import kotlin.math.max
 
 /** Sayı biçimlendirme (cihaz diline göre ondalık ayırıcı). */
 fun fmt(value: Double, digits: Int = Units.decimals): String =
@@ -82,3 +93,26 @@ object Units {
 fun searchFold(s: String): String =
     java.text.Normalizer.normalize(s.lowercase(java.util.Locale.ROOT).replace('ı', 'i'), java.text.Normalizer.Form.NFD)
         .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+
+/** Klavye açılınca alttan açılan panelin içeriği klavyenin üstünde kalır (dosya, araç, parça arama; ölçü yazma). */
+@Suppress("DEPRECATION")
+fun BottomSheetDialog.fitKeyboard(content: View) {
+    window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    val base = content.paddingBottom
+    ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
+        val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        v.updatePadding(bottom = base + max(0, ime - bars))
+        insets
+    }
+}
+
+/** Tam ekran koyu pencere: çentikli ekranda üstte arkadaki ekran görünmez, renk kenara kadar uzanır. */
+fun Dialog.fullBleed(color: Int) {
+    val w = window ?: return
+    w.setBackgroundDrawable(ColorDrawable(color))
+    WindowCompat.setDecorFitsSystemWindows(w, false)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) w.attributes = w.attributes.apply {
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+}

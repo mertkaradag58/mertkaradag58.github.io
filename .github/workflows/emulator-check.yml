@@ -20,7 +20,11 @@ concurrency:
 jobs:
   screens:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [types, modules]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -83,11 +87,13 @@ jobs:
           gh run download "$R" -R "$GITHUB_REPOSITORY" -n step-viewer-apk -D apk
           ls -l apk
       - name: Ekranları gez
+        env:
+          PARTS: ${{ matrix.part }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           python3 .github/emulator/run.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-screens
+          name: emulator-screens-${{ matrix.part }}
           path: out

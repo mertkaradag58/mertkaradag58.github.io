@@ -81,10 +81,10 @@ class MeasureView(context: Context) : View(context) {
             // Görünüş düz dursun: fotoğraf yan ya da ters çekilmiş olabilir
             md.affine?.let { m.postRotate(-Math.toDegrees(atan2(it[3], it[0])).toFloat()) }
             val q = RectF(1e9f, 1e9f, -1e9f, -1e9f)
-            val p = md.shapes[0].sample()
+            val p = points(md.shapes[0])
             var i = 0
             while (i < p.size) {
-                val z = scr(p[i], p[i + 1])
+                val z = floatArrayOf(p[i], p[i + 1])
                 q.left = min(q.left, z[0]); q.right = max(q.right, z[0])
                 q.top = min(q.top, z[1]); q.bottom = max(q.bottom, z[1])
                 i += 2
@@ -109,17 +109,38 @@ class MeasureView(context: Context) : View(context) {
         return floatArrayOf(p[0].toFloat(), p[1].toFloat()).also { m.mapPoints(it) }
     }
 
+    /** Şeklin ekrandaki noktaları: fotoğraftaki izi biliniyorsa ondan. */
+    private fun points(s: FitShape): FloatArray {
+        val image = s.image
+        val p = (image ?: s).sample()
+        val o = FloatArray(p.size) { p[it].toFloat() }
+        if (image == null) for (i in p.indices step 2) data!!.toPixel(p[i], p[i + 1]).let { o[i] = it[0].toFloat(); o[i + 1] = it[1].toFloat() }
+        m.mapPoints(o)
+        return o
+    }
+
     private fun path(s: FitShape): Path {
-        val p = s.sample()
+        val p = points(s)
         val o = Path()
-        var i = 0
-        while (i < p.size) {
-            val z = scr(p[i], p[i + 1])
-            if (i == 0) o.moveTo(z[0], z[1]) else o.lineTo(z[0], z[1])
-            i += 2
-        }
+        for (i in p.indices step 2) if (i == 0) o.moveTo(p[0], p[1]) else o.lineTo(p[i], p[i + 1])
         o.close()
         return o
+    }
+
+    /** Aynı merkezli, [r] yarıçaplı daire (havşa, diş). */
+    private fun ringOf(s: FitShape, r: Double) = FitShape(-1, false, true, s.cx, s.cy, r).also { q ->
+        s.image?.let { q.image = FitShape(-1, false, true, it.cx, it.cy, it.r * r / max(1e-9, s.r)) }
+    }
+
+    /** Şeklin ekrandaki kutusu. */
+    private fun box(s: FitShape): RectF {
+        val b = (s.image ?: s).bounds()
+        val p = floatArrayOf(b[0].toFloat(), b[1].toFloat(), b[2].toFloat(), b[1].toFloat(), b[2].toFloat(), b[3].toFloat(), b[0].toFloat(), b[3].toFloat())
+        if (s.image == null) for (i in 0 until 4) data!!.toPixel(b[if (i == 0 || i == 3) 0 else 2], b[if (i < 2) 1 else 3])
+            .let { p[2 * i] = it[0].toFloat(); p[2 * i + 1] = it[1].toFloat() }
+        m.mapPoints(p)
+        return RectF(minOf(p[0], p[2], minOf(p[4], p[6])), minOf(p[1], p[3], minOf(p[5], p[7])),
+            maxOf(p[0], p[2], maxOf(p[4], p[6])), maxOf(p[1], p[3], maxOf(p[5], p[7])))
     }
 
     override fun onDraw(c: Canvas) {
@@ -156,7 +177,7 @@ class MeasureView(context: Context) : View(context) {
             // Havşa / diş halkası
             val ring = when (h.type) { HoleSpec.CBORE -> h.boreD; HoleSpec.CSINK -> h.sinkD; HoleSpec.THREAD -> h.thread; else -> 0.0 }
             if (s.circle && ring > 0) {
-                val q = path(FitShape(-1, false, true, s.cx, s.cy, ring / 2))
+                val q = path(ringOf(s, ring / 2))
                 line.pathEffect = if (h.type == HoleSpec.THREAD) dash else null
                 line.strokeWidth = 1.5f * d
                 c.drawPath(q, line)
@@ -237,12 +258,10 @@ class MeasureView(context: Context) : View(context) {
         }
         for ((k, list) in groups) {
             val s = list.minByOrNull { it.bounds()[1] * 10 + it.bounds()[0] }!!
-            val b = s.bounds()
-            val top = scr((b[0] + b[2]) / 2, b[1])
+            val b = box(s)
             val name = if (k.startsWith("?")) "?" else k
-            val big = scr(b[2], b[1])[0] - scr(b[0], b[1])[0] > text.measureText(name) + 40 * d && s.circle
-            val mid = scr((b[0] + b[2]) / 2, (b[1] + b[3]) / 2)
-            drawTag(c, if (list.size > 1 && name != "?") "${list.size}×$name" else name, mid[0], if (big) mid[1] else top[1] - 16 * d,
+            val big = b.width() > text.measureText(name) + 40 * d && s.circle
+            drawTag(c, if (list.size > 1 && name != "?") "${list.size}×$name" else name, b.centerX(), if (big) b.centerY() else b.top - 16 * d,
                 if (name == "?") 0xFFB27A00.toInt() else 0xFF1467B3.toInt(), null, s)
         }
     }
@@ -321,14 +340,20 @@ class MeasureView(context: Context) : View(context) {
             if (t.target != null) listener?.onDimension(t.target) else t.shape?.let { listener?.onHole(it) }
             return
         }
-        val q = md.toMm(p[0].toDouble(), p[1].toDouble())
-        val slack = 16 * d * md.scale / px()
+        // Fotoğraftaki izi bilinen şekil pikselde, ötekiler milimetrede denenir
+        val mm = md.toMm(p[0].toDouble(), p[1].toDouble())
+        val raw = doubleArrayOf(p[0].toDouble(), p[1].toDouble())
         // Delikler: içi ya da yakını; iç içe olanlarda küçük olan
-        md.shapes.drop(1).filter {
-            if (it.circle) hypot(q[0] - it.cx, q[1] - it.cy) < max(it.r, slack) else it.contains(q[0], q[1])
+        md.shapes.drop(1).filter { s ->
+            val z = s.image ?: s
+            val q = if (s.image != null) raw else mm
+            val slack = 16 * d / px() * if (s.image != null) 1.0 else md.scale
+            if (z.circle) hypot(q[0] - z.cx, q[1] - z.cy) < max(z.r, slack) else z.contains(q[0], q[1])
         }.minByOrNull { val z = it.bounds(); (z[2] - z[0]) * (z[3] - z[1]) }?.let { listener?.onHole(it); return }
         // Dış kenarlar
-        val o = md.shapes[0]
+        val o = md.shapes[0].image ?: md.shapes[0]
+        val q = if (md.shapes[0].image != null) raw else mm
+        val slack = 16 * d / px() * if (md.shapes[0].image != null) 1.0 else md.scale
         if (o.circle) {
             if (abs(hypot(q[0] - o.cx, q[1] - o.cy) - o.r) < slack) listener?.onDimension("W")
             return
@@ -343,7 +368,7 @@ class MeasureView(context: Context) : View(context) {
             } else segDist(q[0], q[1], o.xs[i], o.ys[i], o.xs[j], o.ys[j])
             if (dist < bd) { bd = dist; best = i }
         }
-        if (best >= 0) listener?.onDimension("E:${o.src}:$best")
+        if (best >= 0) listener?.onDimension("E:${md.shapes[0].src}:$best")
     }
 
     private fun segDist(x: Double, y: Double, x0: Double, y0: Double, x1: Double, y1: Double): Double {

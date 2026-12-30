@@ -330,10 +330,11 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_writeDxf(JNIEnv* env, jobj
 
 // Birden çok fotoğraftan tek parça. raws / metas: görünüş başına ham kontur ve ölçüm bilgisi (yoksa null).
 // opts: akıllı düzeltme, yuvarlama adımı, kumpas X, Y, Z, ayrıntı x3, n, (eksen, from, to, değer)...,
-//       m, (görünüş, u, v, h, durum)...
+//       m, (görünüş, u, v, h, durum)..., eğim durumu, eğimler x9
 // Dönüş: [boy x3, hata x3, fark x3, uyuşmazlık x3, sapma, tutarsızlık, hacim, yatış, uç ters, yuvarlak değil,
 //         nProfil, (x, r, bulge)..., nBlok, (görünüş, u0, v0, u1, v1, h0, h1, görüldü, sor, durum)...,
-//         3 x (var, çeyrek dönüş, karşı yüz, gürültü, piksel x6, n, (kaynak, iç, çıkıntı, 1, cx, cy, r | ..., 0, m, x, y, b ...)...)]
+//         3 x (var, çeyrek dönüş, karşı yüz, gürültü, piksel x6, n, (kaynak, iç, çıkıntı, 1, cx, cy, r | ..., 0, m, x, y, b ..., iz var, iz)...)]
+//         iz (piksel): dairede cx, cy, r; ötekilerde köşe başına x, y. Sonda: eğim durumu, eğimler x9
 extern "C" JNIEXPORT jdoubleArray JNICALL
 Java_com_mertkaradag_stepviewer_photocad_VisionNative_fuse(JNIEnv* env, jobject /*thiz*/, jboolean turned,
                                                           jobjectArray jraws, jobjectArray jmetas, jdoubleArray jopts) {
@@ -354,6 +355,7 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_fuse(JNIEnv* env, jobject 
       p.footY = m[kFootY];
       p.coinX = m[kRectCoinX];
       p.coinY = m[kRectCoinY];
+      p.turn = m[kRot];
       p.detail = o[5 + v];
       p.pose.ok = true;
       p.pose.f = m[kFocal];
@@ -375,6 +377,10 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_fuse(JNIEnv* env, jobject 
   if (k < o.size())
     for (int n = (int)o[k++]; n > 0 && k + 5 <= o.size(); --n, k += 5)
       f.choices.push_back({(int)o[k], o[k + 1], o[k + 2], o[k + 3], (int)o[k + 4]});
+  if (k + 10 <= o.size()) {
+    f.tiltMode = (int)o[k++];
+    for (int i = 0; i < 9; ++i) f.tilts[i / 3][i % 3] = o[k++];
+  }
   const FuseResult r = turned ? FuseTurned(ph[1], ph[0], f) : FuseViews(ph, f);
   if (!r.ok) return nullptr;
   std::vector<double> d;
@@ -401,7 +407,12 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_fuse(JNIEnv* env, jobject 
         d.push_back((double)(l.v.size() / 3));
         d.insert(d.end(), l.v.begin(), l.v.end());
       }
+      const bool seen = i < v.trace.size() && !v.trace[i].empty();
+      d.push_back(seen);
+      if (seen) d.insert(d.end(), v.trace[i].begin(), v.trace[i].end());
     }
   }
+  d.push_back(r.tiltMode);
+  d.insert(d.end(), &r.tilts[0][0], &r.tilts[0][0] + 9);
   return ToJava(env, d);
 }

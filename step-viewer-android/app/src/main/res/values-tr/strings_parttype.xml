@@ -67,6 +67,7 @@
     <string name="mm_mismatch_build">İki fotoğraftaki ölçüler birbirini tutmuyor. Bu hâliyle üretilen katı yanlış olabilir.</string>
     <string name="mm_build_anyway">Yine de oluştur</string>
     <string name="mm_loose">Görünüşler birbirine tam oturmuyor. Parça bir fotoğrafta başka yüzüne çevrilmiş ya da eğik durmuş olabilir.</string>
+    <string name="mm_no_tilt">Çekimde telefonun eğimi okunamadı; ölçüler yalnızca yaklaşık. Önemli ölçüleri kumpasla doğrulayın.</string>
     <string name="mm_tilt">Parça masada %1$d° eğik yatmış. Alçak ucunun altına destek koyup yeniden çekerseniz ölçüler iyileşir.</string>
     <string name="mm_not_round">Uçtan görünüş yuvarlak değil. Altıgen ya da düz kesilmiş yüzler modelde yuvarlak çıkar.</string>
     <string name="mm_blocks">Çıkıntılar (%1$d)</string>

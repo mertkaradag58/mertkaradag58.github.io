@@ -114,6 +114,24 @@ def crash(where):
     return False
 
 
+def tool(name, wait=2.0, ad=None):
+    """Araçlar panelinden aç."""
+    tap("Araçlar", 3, 1.5)
+    b = find(name, 2)
+    if not b:
+        sh("input swipe 540 1900 540 1100 300")
+        time.sleep(0.8)
+        b = find(name, 2)
+    if not b:
+        shot("arac_yok_" + (ad or name))
+        back()
+        return False
+    tapxy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, wait)
+    shot("m_" + (ad or name).replace(" ", "_"))
+    crash("m_" + (ad or name).replace(" ", "_"))
+    return True
+
+
 def project(pid, photo, name="foto-parca", thickness=10.0, hint=True):
     d = f"/data/user/0/{PKG}/files/photocad/{pid}"
     json.dump({"name": name, "mode": 3, "thickness": thickness, "axis": 0, "updated": 1, "sketches": []}, open("project.json", "w"))
@@ -160,7 +178,7 @@ adb("push", "billing.xml", f"/data/user/0/{PKG}/shared_prefs/billing.xml")
 owner()
 adb("logcat", "-c")
 
-for part in open(".github/emulator/parts.txt").read().split():
+for part in os.environ.get("PARTS", "types modules").split():
     exec(open(f".github/emulator/{part}.py", encoding="utf8").read())
 
 open("out/logcat.txt", "w").write(adb("logcat", "-d", "-v", "time", timeout=60)[-600000:])

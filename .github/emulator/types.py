@@ -5,8 +5,8 @@ def multi(pid, mode, photos, name):
     sh(f"mkdir -p {d}")
     adb("push", "project.json", d + "/project.json")
     for v, tag in photos.items():
-        hint = list(map(float, open(f"foto/{tag}.txt").read().split()))
-        json.dump({"coin": "1 TL", "country": "TR", "coinD": 26.15, "coinT": 1.9, "hint": hint}, open("measure.json", "w"))
+        q = list(map(float, open(f"foto/{tag}.txt").read().split()))
+        json.dump({"coin": "1 TL", "country": "TR", "coinD": 26.15, "coinT": 1.9, "hint": q[:3], "up": q[3:6], "focal": q[6]}, open("measure.json", "w"))
         sh(f"mkdir -p {d}/v{v}")
         adb("push", f"foto/{tag}.jpg", f"{d}/v{v}/photo.jpg")
         adb("push", "measure.json", f"{d}/v{v}/measure.json")
@@ -31,7 +31,7 @@ def confirm(pid, k):
 sh(f"am start -W -n {PKG}/.MainActivity")
 time.sleep(6)
 tap("Geç", 3, 2)
-if "tur" in open(".github/emulator/ayar.txt").read():
+if True:
     print(sh(f"am start -W -n {PKG}/{CLS}PartTypeActivity"))
     time.sleep(2)
     shot("tur")
@@ -51,19 +51,33 @@ if "tur" in open(".github/emulator/ayar.txt").read():
     if find("Başla") or find("İleri"):
         for _ in range(4):
             tap("İleri", 0, 0.4) or tap("Başla", 0, 0.4)
-    if find("Türkiye"):
-        tap("1 TL", 2, 2)
-    else:
-        tap("1 TL", 1, 2)
+    shot("kamera_para")
+    if not find("5 TL"):  # sanal telefonun ülkesi başka
+        c = [b for t, _, k, b in nodes() if k.endswith("Button") and t.endswith("▾")]
+        if c:
+            tapxy((c[-1][0] + c[-1][2]) / 2, (c[-1][1] + c[-1][3]) / 2, 1.5)
+            shot("ulke_listesi")
+            if fields():
+                type_in(0, "turk")
+                shot("ulke_arama")
+            tap("Türkiye", 2, 1.5)
+    tap("1 TL", 2, 2)
     shot("kamera_adim")
     crash("kamera_adim")
     back()
     time.sleep(1)
     shot("kameradan_donus")
-    back()
+    if not find("Ne tür bir parça?"):
+        back()
+    if not find("Ne tür bir parça?", 2):
+        print(sh(f"am start -W -n {PKG}/{CLS}PartTypeActivity"))
+        time.sleep(2)
     tap("Döner parça", 3, 2.6)
     shot("doner_rehber")
     back()
+    if not find("Ne tür bir parça?", 2):
+        print(sh(f"am start -W -n {PKG}/{CLS}PartTypeActivity"))
+        time.sleep(2)
     tap("Teknik resim", 3, 2)
     shot("teknik_resim_kaynak")
     back()
@@ -89,14 +103,25 @@ shot("k1_kumpas_sonra")
 cx, cy, b = center()
 tapxy(cx, cy, 1.5)
 shot("k1_dokun")
-back()
+if not find("Katı model"):
+    back()
+if not find("Katı model", 2):
+    open_multi("k1")
+    find("Katı model", 40)
+    time.sleep(2)
 tap("Üstten", 2, 3)
+shot("k1_ustten")
 tap("Katı model", 2, 8)
 shot("k1_kati")
 crash("k1_kati")
-tap("3B görüntüle", 2, 10)
+tap("3B görüntüle", 2, 12)
 shot("k1_3b")
 crash("k1_3b")
+if find("Araçlar"):
+    tool("Teknik resim", 12, "k1_3b_resim")
+    if find("Antet", 1):
+        tap("Tamam", 1, 10)
+        shot("k1_3b_resim2")
 open_multi("k1")
 time.sleep(5)
 shot("k1_yeniden")

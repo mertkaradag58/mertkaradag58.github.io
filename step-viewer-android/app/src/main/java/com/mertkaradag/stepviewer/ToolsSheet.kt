@@ -187,6 +187,7 @@ class ToolsSheet(
             addView(root)
         }
         dialog.setContentView(scroll)
+        dialog.fitKeyboard(scroll)
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
         dialog.show()

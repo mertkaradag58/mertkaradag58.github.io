@@ -25,6 +25,7 @@ struct ViewPhoto {
   double mm = 1;                // mm / piksel (masada)
   double footX = 0, footY = 0;  // piksel
   double coinX = 0, coinY = 0;  // piksel
+  double turn = 0;              // düzeltilmiş resmin fotoğrafa göre dönüklüğü (rad): telefonun ortak eğim hatası için
   double detail = 0.5;
   Pose pose;                    // yükseklik, eğim ve para belirsizliği
   int back = -1;                // -1 kendisi bulsun, 0 beklenen yüz, 1 karşı yüz çekilmiş
@@ -50,6 +51,9 @@ struct FuseOptions {
   double caliper[3] = {0, 0, 0};  // X, Y, Z toplam ölçüsü (0: yok)
   std::vector<LevelEdit> edits;
   std::vector<BlockChoice> choices;
+  // Önceki çözümde bulunan eğimler (FuseResult.tilts): 0 ara, 1 bunları kullan, 2 arama
+  int tiltMode = 0;
+  double tilts[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
 };
 
 // Görünüşlerin kesişiminde köşeli çıkan ama silindirik olabilecek (ya da hiç olmayan) çıkıntı.
@@ -69,6 +73,9 @@ struct FusedView {
   int rot = 0;                 // resim kaç kez 90° (saat yönü tersi) çevrildi
   bool back = false;           // karşı yüz çekilmiş
   double toPixel[6] = {0};     // px = a*u + b*v + c, py = d*u + e*v + f (yaklaşık, masada)
+  // Döngünün fotoğraftaki izi (piksel): daire cx, cy, r; ötekiler köşe başına x, y. Her kenar kendi
+  // yüksekliğindeki yerinde durur, bu yüzden çizim fotoğrafın üstüne tam oturur. Boş: bilinmiyor.
+  std::vector<std::vector<double>> trace;
   double noise = 0;
 };
 
@@ -86,6 +93,8 @@ struct FuseResult {
   // Döner parça
   std::vector<double> profile;    // x, r, bulge ...: yarım profil (artan x; bulge x sağ, r yukarı düzleminde)
   double tiltDeg = 0;             // parçanın masadaki yatışı
+  int tiltMode = 2;               // üç fotoğraf: sonraki çözümde FuseOptions.tiltMode olarak verilir
+  double tilts[3][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
   bool endFlipped = false;        // uçtan fotoğrafta sol uç yukarıda
   bool notRound = false;          // uçtan görünüş daire değil
 };

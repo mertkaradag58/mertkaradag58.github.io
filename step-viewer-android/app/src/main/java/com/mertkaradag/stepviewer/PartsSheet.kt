@@ -10,6 +10,7 @@ import android.widget.TextView
 import androidx.core.widget.doAfterTextChanged
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -56,12 +57,14 @@ class PartsSheet(
         view.findViewById<TextInputEditText>(R.id.parts_search).doAfterTextChanged { text ->
             val q = searchFold(text?.toString().orEmpty().trim())
             filtering = q.isNotEmpty()
+            if (filtering) dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
             nodes = if (!filtering) allNodes else allNodes.filter { searchFold(displayName(it)).contains(q) }
             empty.visibility = if (nodes.isEmpty()) View.VISIBLE else View.GONE
             adapter.notifyDataSetChanged()
         }
 
         dialog.setContentView(view)
+        dialog.fitKeyboard(view)
         dialog.behavior.peekHeight = (context.resources.displayMetrics.heightPixels * 0.55f).toInt()
         dialog.setOnDismissListener { onDismiss() }
         dialog.show()

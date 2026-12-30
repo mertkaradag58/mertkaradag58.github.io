@@ -353,6 +353,7 @@ class DrawingViewer(
             worker.shutdownNow()
         }
         dialog.setContentView(root)
+        dialog.fullBleed(Color.rgb(32, 34, 38))
         dialog.show()
         refreshUi()
         startGeneration()

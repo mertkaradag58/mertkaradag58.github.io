@@ -67,6 +67,7 @@
     <string name="mm_mismatch_build">The sizes in two photos do not match. A solid made from them may be wrong.</string>
     <string name="mm_build_anyway">Build anyway</string>
     <string name="mm_loose">The views do not fit each other well. In one photo the part may have been turned to another face or tilted.</string>
+    <string name="mm_no_tilt">The phone\'s tilt could not be read for this shot, so sizes are only approximate. Check the important ones with a caliper.</string>
     <string name="mm_tilt">The part was lying at %1$d°. Support its low end and retake the photo for better sizes.</string>
     <string name="mm_not_round">The end view is not round. Hexagons and flats will come out round in the model.</string>
     <string name="mm_blocks">Raised shapes (%1$d)</string>

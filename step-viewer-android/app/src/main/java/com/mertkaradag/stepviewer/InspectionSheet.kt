@@ -159,6 +159,7 @@ class InspectionSheet(
 
         rebuild()
         dialog.setContentView(root)
+        dialog.fitKeyboard(root)
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
         dialog.setOnDismissListener { report.save() }

@@ -105,6 +105,7 @@ class PartTypeActivity : AppCompatActivity() {
             list.updatePadding(bottom = b.bottom + dp(24), left = b.left + dp(16), right = b.right + dp(16))
             insets
         }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(root)
         WindowCompat.getInsetsController(window, root).isAppearanceLightStatusBars = false
     }

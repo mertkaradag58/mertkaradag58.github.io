@@ -37,6 +37,9 @@ class MultiMeasure(val project: PhotoCadProject) {
     /** Çıkıntı seçimleri: görünüş, u, v, yükseklik, durum (0 köşeli, 1 yuvarlak, 2 yok). */
     val choices = ArrayList<DoubleArray>()
 
+    /** Fotoğraflardan birlikte bulunan eğimler (durum + 3 x 3); fotoğraf değişmedikçe yeniden aranmaz. */
+    private val tilts = DoubleArray(10)
+
     // Sonuç
     var ok = false
     val size = DoubleArray(3)
@@ -83,6 +86,7 @@ class MultiMeasure(val project: PhotoCadProject) {
         for (v in 0..2) o.add(shots[v]?.detail ?: 0.5)
         o.add(edits.size.toDouble()); edits.forEach { e -> e.forEach { o.add(it) } }
         o.add(choices.size.toDouble()); choices.forEach { c -> c.forEach { o.add(it) } }
+        o.add(tilts[0]); for (i in 1..9) o.add(tilts[i])
         val d = VisionNative.fuse(turned, raws, metas, o.toDoubleArray()) ?: return false
         var k = 0
         fun next() = d[k++]
@@ -110,6 +114,8 @@ class MultiMeasure(val project: PhotoCadProject) {
             val w = if (turned && v == 0) size[1] else size[axis(v, 0)]
             val h = size[axis(v, 1)]
             val list = ArrayList<FitShape>()
+            // Karşı yüz çekildiyse eşlem aynalıdır: yaylar ters döner
+            val turn = if (px[1] * px[3] - px[0] * px[4] < 0) -1.0 else 1.0
             repeat(n) {
                 val src = next().toInt(); val inner = next() > 0.5; val boss = next() > 0.5
                 val s = if (next() > 0.5) {
@@ -121,6 +127,12 @@ class MultiMeasure(val project: PhotoCadProject) {
                     for (i in 0 until m) { xs[i] = next(); ys[i] = h - next(); bs[i] = -next() }
                     FitShape(src, inner, false, xs = xs, ys = ys, bs = bs)
                 }
+                if (next() > 0.5) s.image = if (s.circle) FitShape(src, inner, true, next(), next(), next()) else {
+                    val m = s.xs.size
+                    val x = DoubleArray(m); val y = DoubleArray(m)
+                    for (i in 0 until m) { x[i] = next(); y[i] = next() }
+                    FitShape(src, inner, false, xs = x, ys = y, bs = DoubleArray(m) { s.bs[it] * turn })
+                }
                 if (!boss) list.add(s)
             }
             val shot = shots[v] ?: continue
@@ -130,6 +142,7 @@ class MultiMeasure(val project: PhotoCadProject) {
             shot.adopt(list, w, h, depth(v), map, max(error[axis(v, 0)], error[axis(v, 1)]))
             shot.fixed = setOfNotNull("W".takeIf { caliper[axis(v, 0)] > 0 }, "H".takeIf { caliper[axis(v, 1)] > 0 })
         }
+        for (i in tilts.indices) tilts[i] = next()
         ok = size.all { it > 0 }
         return ok
     }
@@ -177,7 +190,7 @@ class MultiMeasure(val project: PhotoCadProject) {
     }
 
     /** Fotoğraf değişti: yerlerine göre tanınan seçimler geçersiz; kumpas ölçüsü parçaya aittir, kalır. */
-    fun forget() { edits.clear(); choices.clear(); ok = false }
+    fun forget() { edits.clear(); choices.clear(); tilts.fill(0.0); ok = false }
 
     /** Eksenin göründüğü (çekilmiş) fotoğraflar. */
     fun viewsOf(axis: Int): List<Int> = order.filter { v -> !skipped[v] && shots[v]?.affine != null && (axis(v, 0) == axis || axis(v, 1) == axis) }

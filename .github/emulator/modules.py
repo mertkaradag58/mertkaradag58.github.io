@@ -9,27 +9,6 @@ def open_file(f):
     time.sleep(9)
 
 
-def tool(name, wait=2.0, ad=None):
-    """Araçlar panelinden aç."""
-    tap("Araçlar", 3, 1.5)
-    f = fields()
-    if f:
-        type_in(0, "")
-    b = find(name, 2)
-    if not b:
-        sh("input swipe 540 1900 540 1100 300")
-        time.sleep(0.8)
-        b = find(name, 2)
-    if not b:
-        shot("arac_yok_" + (ad or name))
-        back()
-        return False
-    tapxy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, wait)
-    shot("m_" + (ad or name).replace(" ", "_"))
-    crash("m_" + (ad or name).replace(" ", "_"))
-    return True
-
-
 sh(f"am start -W -n {PKG}/.MainActivity")
 time.sleep(6)
 tap("Geç", 3, 2)
@@ -38,6 +17,13 @@ shot("m_montaj")
 crash("m_montaj")
 tap("Araçlar", 3, 2)
 shot("m_araclar")
+# Klavye açıkken arama sonuçları görünmeli
+type_in(0, "olc")
+time.sleep(1)
+shot("m_arama_klavye")
+back(2)
+if not find("Atölye"):
+    tap("Araçlar", 2, 1.5)
 for t in ("Atölye", "Paylaş", "Uygulama"):
     if tap(t, 1, 1.2):
         shot("m_araclar_" + t)
@@ -70,6 +56,11 @@ if tool("Patlat", 2):
     time.sleep(1)
     shot("m_patlat_geri")
 if tool("Kalite kontrol", 2):
+    if fields():
+        b = fields()[-1]
+        tapxy((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 1.5)
+        shot("m_kalite_klavye")
+        back()
     back()
 if tool("Geçme hesabı", 2):
     back()
@@ -105,6 +96,11 @@ if tap("Seç", 2, 1):
     back()
 if tap("Parçalar", 2, 2):
     shot("m_parcalar")
+    if fields():
+        type_in(0, "a")
+        time.sleep(1)
+        shot("m_parcalar_klavye")
+        back()
     back()
 if tool("Delik tablosu", 4, "delik_braket"):
     back()

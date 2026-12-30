@@ -68,7 +68,10 @@ class FitShape(
     var cx: Double = 0.0, var cy: Double = 0.0, var r: Double = 0.0,
     val xs: DoubleArray = DoubleArray(0), val ys: DoubleArray = DoubleArray(0), val bs: DoubleArray = DoubleArray(0),
 ) {
-    fun copy() = FitShape(src, inner, circle, cx, cy, r, xs.copyOf(), ys.copyOf(), bs.copyOf())
+    /** Şeklin fotoğraftaki izi (düzeltilmiş resim pikseli); null: tek eşlemle çizilir. */
+    var image: FitShape? = null
+
+    fun copy(): FitShape = FitShape(src, inner, circle, cx, cy, r, xs.copyOf(), ys.copyOf(), bs.copyOf()).also { it.image = image }
 
     /** Kontur boyunca noktalar; yaylar parçalanır. */
     fun sample(step: Int = 14): DoubleArray {

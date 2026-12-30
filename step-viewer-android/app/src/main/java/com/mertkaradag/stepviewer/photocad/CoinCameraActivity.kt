@@ -212,7 +212,8 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
 
         val bar = FrameLayout(this).apply { setPadding(dp(16), dp(8), dp(16), dp(12)) }
-        bar.addView(textButton(getString(R.string.pc_gallery)) {
+        // Çok fotoğraflı ölçmede telefonun çekim anındaki eğimi şart: galeri fotoğrafında bu bilgi yok
+        if (slot < 0) bar.addView(textButton(getString(R.string.pc_gallery)) {
             if (choice == null) pickCoin() else pickImage.launch("image/*")
         }, FrameLayout.LayoutParams(-2, -2, Gravity.START or Gravity.CENTER_VERTICAL))
         shutter = ShutterButton(this).apply {
@@ -235,6 +236,7 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
             v.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
             insets
         }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(root)
         WindowCompat.getInsetsController(window, root).apply {
             isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
@@ -486,6 +488,10 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         val c = choice
         if (busy) return
         if (c == null) { pickCoin(); return }
+        if (slot >= 0 && upKnown && overlay.tiltDeg > TILT_MAX) {
+            Toast.makeText(this, getString(R.string.cm_level_title) + "\n" + getString(R.string.cm_level_note), Toast.LENGTH_LONG).show()
+            return
+        }
         busy = true
         setText(R.string.cm_shooting, R.string.cm_shooting_note)
         shutter.ready = false
@@ -561,16 +567,16 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
     }
 
     private fun showPermissionHelp() {
-        MaterialAlertDialogBuilder(this)
+        val d = MaterialAlertDialogBuilder(this)
             .setMessage(R.string.pc_camera_denied)
             .setPositiveButton(R.string.cm_open_settings) { _, _ ->
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
                 finish()
             }
-            .setNeutralButton(R.string.pc_gallery) { _, _ -> if (choice == null) pickCoin() else pickImage.launch("image/*") }
             .setNegativeButton(R.string.pc_cancel) { _, _ -> finish() }
             .setCancelable(false)
-            .show()
+        if (slot < 0) d.setNeutralButton(R.string.pc_gallery) { _, _ -> if (choice == null) pickCoin() else pickImage.launch("image/*") }
+        d.show()
     }
 
     /** Fotoğraf karesiyle aynı oranda (dikey 3:4, yatay 4:3) alan. */
@@ -602,6 +608,8 @@ class CoinCameraActivity : AppCompatActivity(), SensorEventListener {
         /** Fotoğrafın kısa kenarının gördüğü genişlik (mm): küçük / orta / büyük parça. */
         val FIELD_MM = doubleArrayOf(210.0, 320.0, 470.0)
         const val TILT_OK = 4.5f
+        /** Çok fotoğraflı ölçmede bundan eğik çekime izin verilmez. */
+        const val TILT_MAX = 12f
         const val EXTRA_SLOT = "slot"
         const val EXTRA_STEP = "step"
         private const val HOLD_MS = 900L

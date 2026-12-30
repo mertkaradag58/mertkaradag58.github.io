@@ -126,11 +126,22 @@ class MultiMeasureActivity : MeasureBase(), MeasureView.Listener {
         if (s == null || !s.photoFile.exists()) showGuide(v) else showConfirm(v)
     }
 
+    /** Atlanmış fotoğraf sonradan çekilmek istendi; vazgeçilirse yine atlanmış sayılır. */
+    private var unskipped = -1
+
+    private fun unskip(v: Int) {
+        multi.skipped[v] = false
+        unskipped = v
+        showGuide(v)
+    }
+
     private fun goBack() {
         if (busy) return
+        if (step == Step.GUIDE && cur == unskipped && multi.shots[cur] == null) multi.skipped[cur] = true
+        unskipped = -1
         val done = multi.missing() < 0
         when {
-            step == Step.GUIDE && done -> showResult() // yeniden çekmekten vazgeçildi
+            step == Step.GUIDE && done -> next() // yeniden çekmekten vazgeçildi
             step == Step.CONFIRM && multi.approved[cur] -> next()
             else -> {
                 // Hiç fotoğraf yoksa yarım kalan boş parça listede durmasın
@@ -547,13 +558,13 @@ class MultiMeasureActivity : MeasureBase(), MeasureView.Listener {
     private fun onSlot(v: Int) {
         if (busy) return
         when {
-            step == Step.RESULT -> if (multi.skipped[v]) { multi.skipped[v] = false; showGuide(v) } else showTab(v)
+            step == Step.RESULT -> if (multi.skipped[v]) unskip(v) else showTab(v)
             v == cur && step == Step.CONFIRM -> {}
             else -> {
                 // Sırası gelmemiş fotoğrafa atlanmaz: çevirme anlatımı öncekinin duruşundan başlar
                 val i = multi.order.indexOf(v)
                 val m = multi.missing()
-                if (m < 0 || i <= multi.order.indexOf(m)) { if (multi.skipped[v]) { multi.skipped[v] = false; showGuide(v) } else open(v) }
+                if (m < 0 || i <= multi.order.indexOf(m)) { if (multi.skipped[v]) unskip(v) else open(v) }
             }
         }
     }
@@ -582,7 +593,7 @@ class MultiMeasureActivity : MeasureBase(), MeasureView.Listener {
         if (step != Step.RESULT) { showGuide(cur); return }
         if (views.size == 1) { showGuide(views[0]); return }
         MaterialAlertDialogBuilder(this).setTitle(R.string.mm_which)
-            .setItems(views.map { getString(texts(it).name) }.toTypedArray()) { _, w -> multi.skipped[views[w]] = false; showGuide(views[w]) }
+            .setItems(views.map { getString(texts(it).name) }.toTypedArray()) { _, w -> if (multi.skipped[views[w]]) unskip(views[w]) else showGuide(views[w]) }
             .setNegativeButton(R.string.pc_cancel, null).show()
     }
 
@@ -682,6 +693,8 @@ class MultiMeasureActivity : MeasureBase(), MeasureView.Listener {
             l.add(Issue("m$a", getString(R.string.mm_mismatch, axisName(a), getString(texts(v[0]).name), getString(texts(v[1]).name), fmt(abs(multi.diff[a]))),
                 R.string.cm_retake) { retake(v) })
         }
+        val blind = multi.order.filter { !multi.skipped[it] && multi.shots[it]?.let { s -> s.up == null } == true }
+        if (blind.isNotEmpty()) l.add(Issue("blind", getString(R.string.mm_no_tilt), R.string.cm_retake) { retake(blind) })
         val big = multi.size.maxOrNull() ?: 0.0
         if (l.isEmpty() && (multi.fit > 0.6 + 0.006 * big || multi.inconsistency > 0.5))
             l.add(Issue("fit", getString(R.string.mm_loose), R.string.cm_retake) { retake(multi.order.filter { !multi.skipped[it] }) })
