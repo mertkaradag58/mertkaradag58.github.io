@@ -141,7 +141,7 @@ class Inspection(private val context: Context, val fileKey: String) {
         val f = 1000.0  // dev() binde birim bekler (µm veya 0,001°)
         val unit = if (i.unit == Dim.DEG) "°" else ""
         return if (abs(i.upper + i.lower) < 1e-9) {
-            "±" + FitDialog.dev(i.upper * f).drop(1) + unit
+            "±" + FitDialog.dev(i.upper * f).trimStart('+') + unit
         } else {
             FitDialog.dev(i.upper * f) + unit + " / " + FitDialog.dev(i.lower * f) + unit
         }

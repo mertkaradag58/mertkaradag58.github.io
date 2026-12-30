@@ -49,6 +49,7 @@
     <string name="free_orbit_off">Plateau tournant : le modèle reste droit.</string>
     <string name="menu_model_info">Infos du modèle</string>
     <string name="menu_share">Partager l’image</string>
+    <string name="drawing_share">Partager</string>
     <string name="menu_about">À propos et licences</string>
     <string name="menu_privacy">Options de confidentialité</string>
     <string name="menu_remove_ads">Supprimer les pubs</string>
@@ -124,7 +125,7 @@
     <string name="export_stl">STL (impression 3D, mm)</string>
     <string name="export_obj">OBJ (mm)</string>
     <string name="export_glb">GLB / glTF (présentation, RA, web)</string>
-    <string name="export_hidden_note">Les pièces masquées ne sont pas exportées. Pour une seule pièce, sélectionnez-la puis touchez « Seulement celle-ci ».</string>
+    <string name="export_hidden_note">Seules les pièces visibles sont exportées, pas les masquées.</string>
     <string name="export_busy">Exportation…</string>
     <string name="export_done">Enregistré : %1$s (%2$d triangles)</string>
     <string name="export_failed">Le fichier n’a pas pu être enregistré.</string>
@@ -159,7 +160,7 @@
     <string name="oom_retried">Le modèle a été ouvert en qualité rapide par manque de mémoire.</string>
     <string name="pmi">PMI (cotes et tolérances)</string>
     <string name="pmi_title">PMI : %1$d éléments</string>
-    <string name="pmi_found">Ce modèle contient %1$d éléments PMI (cotes, tolérances). Utilisez le bouton à droite pour les lister.</string>
+    <string name="pmi_found">%1$d éléments PMI (cotes, tolérances). Liste : bouton à droite.</string>
     <string name="pmi_hide">Masquer</string>
     <string name="pmi_dimension">Cote</string>
     <string name="pmi_tolerance">Tolérance</string>
@@ -175,8 +176,8 @@
     <string name="ar_flip">Basculer</string>
     <string name="ar_scale_locked">Échelle 1:1 🔒</string>
     <string name="ar_scale_free">Échelle libre</string>
-    <string name="ar_unsupported">Ce téléphone ne prend pas en charge la réalité augmentée (Services Google Play pour la RA).</string>
-    <string name="ar_camera_needed">La RA nécessite l’autorisation de la caméra. L’image n’est ni enregistrée ni envoyée.</string>
+    <string name="ar_unsupported">Ce téléphone ne prend pas en charge la réalité augmentée (ARCore).</string>
+    <string name="ar_camera_needed">La RA utilise la caméra. L’image n’est ni enregistrée ni envoyée.</string>
     <string name="ar_intro">La réalité augmentée pose le modèle sur votre table ou le sol via la caméra, en taille réelle (1:1). Déplacez lentement le téléphone jusqu\'à ce qu\'une zone orange apparaisse, puis touchez-la. Un doigt fait pivoter, deux doigts mettent à l\'échelle.\n\nL\'image de la caméra n\'est ni enregistrée ni envoyée.</string>
     <string name="ar_start">Commencer</string>
     <string name="ar_error">La RA n\'a pas pu continuer (%1$s). Un rapport a été enregistré.</string>
@@ -216,10 +217,7 @@
     <string name="dxf_pick_hint">Touchez la face plane à découper</string>
     <string name="dxf_not_planar">Cette face n\'est pas plane. Touchez une face plane.</string>
     <string name="dxf_title">Face en DXF</string>
-    <string name="dxf_info">Taille : %1$s × %2$s mm
-Découpes intérieures : %3$d
-
-Échelle 1:1 en mm, vue de l\'extérieur, coin inférieur gauche en 0,0. Contour extérieur sur le calque OUTER, perçages sur INNER.</string>
+    <string name="dxf_info">Taille : %1$s × %2$s mm\nDécoupes intérieures : %3$d\n\nÉchelle 1:1 en mm, vue de l\'extérieur, coin inférieur gauche en 0,0. Contour extérieur sur le calque OUTER, perçages sur INNER.</string>
     <string name="dxf_done">DXF enregistré : %1$s</string>
     <string name="menu_drawing">Dessin technique (PDF/DXF)</string>
     <string name="drawing_cad_only">Les dessins techniques fonctionnent avec les fichiers STEP, IGES et BREP.</string>
@@ -388,4 +386,5 @@ Découpes intérieures : %3$d
     <string name="note_saved">Note enregistrée</string>
     <string name="note_photo">📷 photo</string>
     <string name="camera_denied">L\'autorisation caméra est nécessaire pour les photos</string>
+    <string name="share_file">Partager</string>
 </resources>

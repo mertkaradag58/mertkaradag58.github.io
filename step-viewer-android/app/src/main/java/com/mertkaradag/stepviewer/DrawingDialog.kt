@@ -49,6 +49,14 @@ class DrawingSpec(
     var orientation = 0
     var section = 1
     var dims = true
+    /** Matkap çapından diş çağrısı (Ø6,8 → M8). */
+    var threads = true
+    /** Küçük pah, radyüs ve kanallar için büyütülmüş ayrıntı görünüşü. */
+    var details = true
+    /** Referans (A, B, C), konum ve düzlemsellik çerçeveleri. */
+    var gdt = false
+    /** Ölçü anahtarı -> tolerans metni ("H7", "±0,1"). */
+    val tolerances = LinkedHashMap<String, String>()
 
     companion object {
         const val KIND_PART = 0
@@ -63,6 +71,8 @@ class SheetView(context: Context) : View(context) {
     private var sheet: DrawingSheet? = null
     private var cache: DrawingSheet.Cache? = null
     private val m = Matrix()
+    /** Bir ölçüye dokunuldu. */
+    var onDimTap: ((DrawingSheet.Dim) -> Unit)? = null
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(70, 0, 0, 0) }
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean {
@@ -77,6 +87,18 @@ class SheetView(context: Context) : View(context) {
             m.postTranslate(-dx, -dy)
             clamp()
             invalidate()
+            return true
+        }
+
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            val s = sheet ?: return false
+            val inv = Matrix()
+            if (!m.invert(inv)) return false
+            val p = floatArrayOf(e.x, e.y)
+            inv.mapPoints(p)
+            m.getValues(tmpVals)
+            val slack = 14f * resources.displayMetrics.density / tmpVals[Matrix.MSCALE_X]
+            s.dimAt(p[0], p[1], slack)?.let { onDimTap?.invoke(it) }
             return true
         }
 
@@ -204,6 +226,8 @@ class DrawingViewer(
     private lateinit var hiddenBtn: MaterialButton
     private lateinit var sectionBtn: MaterialButton
     private lateinit var dimsBtn: MaterialButton
+    private lateinit var moreBtn: MaterialButton
+    private var keepView = false
 
     fun show() {
         val dialog = Dialog(context, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
@@ -262,6 +286,8 @@ class DrawingViewer(
         hiddenBtn = chip { spec().hidden = !spec().hidden; regenerateCurrent() }
         sectionBtn = chip { v -> pickSection(v) }
         dimsBtn = chip { spec().dims = !spec().dims; regenerateCurrent() }
+        moreBtn = chip { v -> pickOptions(v) }
+        moreBtn.text = context.getString(R.string.dw_options)
         chip { onEditTitleBlock { regenerateAll() } }.apply {
             text = context.getString(R.string.dw_title_block)
             setIconResource(R.drawable.ic_settings)
@@ -273,6 +299,7 @@ class DrawingViewer(
         // Sayfa
         val frame = FrameLayout(context)
         sheetView = SheetView(context)
+        sheetView.onDimTap = { d -> if (spec().kind == DrawingSpec.KIND_PART) editTolerance(d) }
         frame.addView(sheetView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         val busyBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -309,7 +336,7 @@ class DrawingViewer(
         }
         bottom.addView(action(R.string.drawing_pdf, R.drawable.ic_save) { whenAllReady(onSavePdf) })
         bottom.addView(action(R.string.drawing_dxf, R.drawable.ic_download) { whenAllReady(onSaveDxf) })
-        bottom.addView(action(R.string.menu_share, R.drawable.ic_share) { whenAllReady(onSharePdf) })
+        bottom.addView(action(R.string.drawing_share, R.drawable.ic_share) { whenAllReady(onSharePdf) })
         root.addView(bottom)
 
         prevBtn.setOnClickListener { go(current - 1) }
@@ -326,6 +353,7 @@ class DrawingViewer(
             worker.shutdownNow()
         }
         dialog.setContentView(root)
+        dialog.fullBleed(Color.rgb(32, 34, 38))
         dialog.show()
         refreshUi()
         startGeneration()
@@ -356,15 +384,21 @@ class DrawingViewer(
             if (s.paper < 0) context.getString(R.string.dw_auto) else DrawingSheet.PAPERS[s.paper])
         orientBtn.visibility = if (isPart) View.VISIBLE else View.GONE
         orientBtn.text = context.getString(R.string.dw_orient_value, orientationLabel(s.orientation))
-        hiddenBtn.visibility = if (isBom) View.GONE else View.VISIBLE
         hiddenBtn.text = context.getString(if (s.hidden) R.string.dw_hidden_on else R.string.dw_hidden_off)
         sectionBtn.visibility = if (isPart) View.VISIBLE else View.GONE
         sectionBtn.text = context.getString(R.string.dw_section_value, context.resources.getStringArray(R.array.dw_section_modes)[s.section])
         dimsBtn.visibility = if (isBom) View.GONE else View.VISIBLE
         dimsBtn.text = context.getString(if (s.dims) R.string.dw_dims_on else R.string.dw_dims_off)
+        moreBtn.visibility = if (isPart) View.VISIBLE else View.GONE
+        hiddenBtn.visibility = if (isPart) View.VISIBLE else View.GONE
         if (sheet != null) {
             busy.visibility = View.GONE
-            sheetView.setSheet(sheet)
+            sheetView.setSheet(sheet, keepView)
+            keepView = false
+            if (isPart && sheet.dims.isNotEmpty() && !DrawingPrefs.tolHintShown) {
+                DrawingPrefs.tolHintShown = true
+                android.widget.Toast.makeText(context, R.string.dw_tol_hint, android.widget.Toast.LENGTH_LONG).show()
+            }
         } else if (failed[current]) {
             busy.visibility = View.VISIBLE
             busyText.text = context.getString(R.string.drawing_failed)
@@ -374,7 +408,7 @@ class DrawingViewer(
             busy.visibility = View.VISIBLE
             busy.findViewWithTag<View>("p")?.visibility = View.VISIBLE
             busyText.text = context.getString(R.string.dw_preparing, current + 1, specs.size)
-            sheetView.setSheet(null)
+            if (!keepView) sheetView.setSheet(null)
         }
     }
 
@@ -481,6 +515,76 @@ class DrawingViewer(
             true
         }
         menu.show()
+    }
+
+    private fun pickOptions(anchor: View) {
+        val s = spec()
+        val menu = PopupMenu(context, anchor)
+        fun item(id: Int, text: Int, on: Boolean) {
+            menu.menu.add(0, id, id, context.getString(text)).apply {
+                isCheckable = true
+                isChecked = on
+            }
+        }
+        item(0, R.string.dw_opt_threads, s.threads)
+        item(1, R.string.dw_opt_details, s.details)
+        item(2, R.string.dw_opt_gdt, s.gdt)
+        menu.setOnMenuItemClickListener {
+            when (it.itemId) {
+                0 -> s.threads = !s.threads
+                1 -> s.details = !s.details
+                else -> s.gdt = !s.gdt
+            }
+            regenerateCurrent()
+            true
+        }
+        menu.show()
+    }
+
+    /** Dokunulan ölçüye alıştırma (H7, g6) ya da ± tolerans ekler. */
+    private fun editTolerance(d: DrawingSheet.Dim) {
+        val s = spec()
+        val old = s.tolerances[d.key] ?: ""
+        val sep = java.text.DecimalFormatSymbols.getInstance().decimalSeparator
+        val isHole = d.key.startsWith("H")
+        val isDia = d.key.startsWith("D") || d.key.startsWith("G")
+        val presets = (if (isHole) listOf("H7", "H8", "H11", "F8", "P7") else if (isDia) listOf("h6", "g6", "f7", "k6", "m6", "p6") else emptyList()) +
+            listOf("±0.02", "±0.05", "±0.1", "±0.2", "±0.5").map { it.replace('.', sep) }
+        val box = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(4), dp(20), 0)
+        }
+        val layout = TextInputLayout(context, null, com.google.android.material.R.attr.textInputOutlinedStyle)
+        layout.hint = context.getString(R.string.dw_tol_custom)
+        val edit = TextInputEditText(layout.context).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            isSingleLine = true
+            setText(old)
+        }
+        layout.addView(edit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val group = com.google.android.material.chip.ChipGroup(context)
+        for (p in presets) {
+            group.addView(com.google.android.material.chip.Chip(context).apply {
+                text = p
+                setOnClickListener { edit.setText(p) }
+            })
+        }
+        box.addView(group)
+        box.addView(layout, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
+        fun apply(v: String) {
+            if (v == old) return
+            if (v.isBlank()) s.tolerances.remove(d.key) else s.tolerances[d.key] = v
+            keepView = true
+            regenerateCurrent()
+        }
+        val shown = if (old.isNotEmpty()) d.text.removeSuffix(" $old") else d.text
+        MaterialAlertDialogBuilder(context)
+            .setTitle(context.getString(R.string.dw_tol_title, shown.filter { it.code !in 0xE000..0xF8FF }.trim()))
+            .setView(ScrollView(context).apply { addView(box) })
+            .setPositiveButton(R.string.ok) { _, _ -> apply(edit.text?.toString()?.trim()?.take(16) ?: "") }
+            .setNeutralButton(R.string.dw_tol_remove) { _, _ -> apply("") }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun iconButton(icon: Int, label: Int): MaterialButton =

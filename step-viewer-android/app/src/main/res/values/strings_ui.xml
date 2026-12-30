@@ -44,7 +44,7 @@
     <string name="c_qc">PDF report</string>
     <string name="t_fit">Fits</string>
     <string name="c_fit">ISO 286</string>
-    <string name="t_photo">Photo to model</string>
+    <string name="t_photo">Photo to solid</string>
     <string name="c_photo">Photo, drawing</string>
     <string name="t_share">Share image</string>
     <string name="c_share">Screenshot</string>

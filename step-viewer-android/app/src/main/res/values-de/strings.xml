@@ -49,6 +49,7 @@
     <string name="free_orbit_off">Drehteller: Das Modell bleibt aufrecht.</string>
     <string name="menu_model_info">Modellinfo</string>
     <string name="menu_share">Bild teilen</string>
+    <string name="drawing_share">Teilen</string>
     <string name="menu_about">Info und Lizenzen</string>
     <string name="menu_privacy">Datenschutzoptionen</string>
     <string name="menu_remove_ads">Werbung entfernen</string>
@@ -117,7 +118,7 @@
     <string name="ok">OK</string>
     <string name="explode">Explosionsansicht</string>
     <string name="explode_single_part">Für eine Explosionsansicht braucht das Modell mehr als ein Teil.</string>
-    <string name="explode_measure_off">In der Explosionsansicht kann nicht gemessen werden; sie wurde ausgeschaltet.</string>
+    <string name="explode_measure_off">In der Explosionsansicht nicht messbar; Ansicht wurde ausgeschaltet.</string>
     <string name="focus_hint">Drehpunkt auf den angetippten Punkt gesetzt. Einpassen setzt ihn zurück.</string>
     <string name="menu_export">Exportieren (STL, OBJ, GLB)</string>
     <string name="menu_bom">Stückliste (CSV)</string>
@@ -125,7 +126,7 @@
     <string name="export_stl">STL (3D-Druck, mm)</string>
     <string name="export_obj">OBJ (mm)</string>
     <string name="export_glb">GLB / glTF (Präsentation, AR, Web)</string>
-    <string name="export_hidden_note">Ausgeblendete Teile werden nicht exportiert. Für ein einzelnes Teil dieses wählen und zuerst „Nur dieses“ tippen.</string>
+    <string name="export_hidden_note">Nur sichtbare Teile werden exportiert, ausgeblendete nicht.</string>
     <string name="export_busy">Wird exportiert…</string>
     <string name="export_done">Gespeichert: %1$s (%2$d Dreiecke)</string>
     <string name="export_failed">Die Datei konnte nicht gespeichert werden.</string>
@@ -160,7 +161,7 @@
     <string name="oom_retried">Das Modell wurde wegen Speichermangels in schneller Qualität geöffnet.</string>
     <string name="pmi">PMI (Maße und Toleranzen)</string>
     <string name="pmi_title">PMI: %1$d Einträge</string>
-    <string name="pmi_found">Dieses Modell hat %1$d PMI-Einträge (Maße, Toleranzen). Über die Schaltfläche rechts auflisten.</string>
+    <string name="pmi_found">%1$d PMI-Einträge (Maße, Toleranzen). Zum Auflisten rechts tippen.</string>
     <string name="pmi_hide">Ausblenden</string>
     <string name="pmi_dimension">Maß</string>
     <string name="pmi_tolerance">Toleranz</string>
@@ -176,8 +177,8 @@
     <string name="ar_flip">Kippen</string>
     <string name="ar_scale_locked">Maßstab 1:1 🔒</string>
     <string name="ar_scale_free">Freier Maßstab</string>
-    <string name="ar_unsupported">Dieses Telefon unterstützt keine erweiterte Realität (Google Play-Dienste für AR).</string>
-    <string name="ar_camera_needed">AR benötigt die Kameraberechtigung. Das Kamerabild wird weder gespeichert noch gesendet.</string>
+    <string name="ar_unsupported">Dieses Telefon unterstützt keine erweiterte Realität (ARCore).</string>
+    <string name="ar_camera_needed">AR benötigt die Kamera. Das Bild wird nicht gespeichert oder gesendet.</string>
     <string name="ar_intro">Augmented Reality stellt das Modell über die Kamera in Originalgröße (1:1) auf Ihren Tisch oder Boden. Bewegen Sie das Telefon langsam, bis eine orange Fläche erscheint, und tippen Sie darauf. Ein Finger dreht, zwei Finger skalieren.\n\nDas Kamerabild wird weder gespeichert noch gesendet.</string>
     <string name="ar_start">Starten</string>
     <string name="ar_error">AR konnte nicht fortfahren (%1$s). Ein Bericht wurde gespeichert.</string>
@@ -217,10 +218,7 @@
     <string name="dxf_pick_hint">Tippen Sie auf die ebene Fläche zum Schneiden</string>
     <string name="dxf_not_planar">Diese Fläche ist nicht eben. Tippen Sie auf eine ebene Fläche.</string>
     <string name="dxf_title">Fläche als DXF</string>
-    <string name="dxf_info">Größe: %1$s × %2$s mm
-Innere Ausschnitte: %3$d
-
-Maßstab 1:1 in mm, Ansicht von außen, linke untere Ecke bei 0,0. Außenkontur auf Ebene OUTER, Bohrungen auf INNER.</string>
+    <string name="dxf_info">Größe: %1$s × %2$s mm\nInnere Ausschnitte: %3$d\n\nMaßstab 1:1 in mm, Ansicht von außen, linke untere Ecke bei 0,0. Außenkontur auf Ebene OUTER, Bohrungen auf INNER.</string>
     <string name="dxf_done">DXF gespeichert: %1$s</string>
     <string name="menu_drawing">Technische Zeichnung (PDF/DXF)</string>
     <string name="drawing_cad_only">Technische Zeichnungen funktionieren mit STEP-, IGES- und BREP-Dateien.</string>
@@ -389,4 +387,5 @@ Maßstab 1:1 in mm, Ansicht von außen, linke untere Ecke bei 0,0. Außenkontur 
     <string name="note_saved">Notiz gespeichert</string>
     <string name="note_photo">📷 Foto</string>
     <string name="camera_denied">Für Fotos wird die Kamera-Berechtigung benötigt</string>
+    <string name="share_file">Teilen</string>
 </resources>

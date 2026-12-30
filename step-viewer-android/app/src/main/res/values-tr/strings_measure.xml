@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Para ile ölçülü fotoğraf: kamera, sonuç ekranı, rehber -->
+<resources>
+    <string name="pc_method_coin">Kamera + madeni para ile ölçülü (önerilen) · üstten 1 fotoğraf</string>
+    <string name="cm_default_name">foto-parca</string>
+
+    <!-- Para seçimi -->
+    <string name="cm_coin_title">Hangi parayı koydunuz?</string>
+    <string name="cm_coin_note">Parçanın gerçek ölçüsü bu paranın çapından hesaplanır.</string>
+    <string name="cm_country_title">Ülke</string>
+    <string name="cm_country_search">Ülke ara</string>
+    <string name="cm_coin_custom">Listede yok: çapını gireyim</string>
+    <string name="cm_coin_custom_hint">Çap</string>
+    <string name="cm_coin_custom_note">Paranın (ya da düz, yuvarlak bir pulun) çapını kumpasla ölçün.</string>
+    <string name="cm_coin_custom_range">10 ile 60 mm arasında bir değer girin</string>
+    <string name="cm_coin_round_only">Yalnız tam yuvarlak paralar listelenir. Kenarı köşeli paralar yanlış ölçü verir.</string>
+    <string name="cm_choose_coin">Para seçin</string>
+    <string name="cm_choose_coin_note">Parçanın yanına hangi parayı koyduğunuzu seçin.</string>
+
+    <!-- Kamera -->
+    <string name="cm_size_s">Küçük ≤ 12 cm</string>
+    <string name="cm_size_m">Orta ≤ 20 cm</string>
+    <string name="cm_size_l">Büyük ≤ 30 cm</string>
+    <string name="cm_torch">Işık</string>
+    <string name="cm_auto_on">Otomatik: açık</string>
+    <string name="cm_auto_off">Otomatik: kapalı</string>
+    <string name="cm_place_title">Parayı daireye getirin</string>
+    <string name="cm_place_note">Parayı parçanın yanına, aynı zemine koyun. Parça çerçevenin içinde kalsın.</string>
+    <string name="cm_ring_note">Para daireyi doldurmalı.</string>
+    <string name="cm_closer">Biraz yaklaşın</string>
+    <string name="cm_farther">Biraz uzaklaşın</string>
+    <string name="cm_level_title">Telefonu düz tutun</string>
+    <string name="cm_level_note">Sağ üstteki kabarcığı ortaya getirin.</string>
+    <string name="cm_dark_title">Ortam karanlık</string>
+    <string name="cm_dark_note">Işık açın ya da yukarıdaki ışık düğmesini kullanın.</string>
+    <string name="cm_ready_title">Hazır, sabit tutun</string>
+    <string name="cm_ready_auto">Fotoğraf kendiliğinden çekilecek.</string>
+    <string name="cm_ready_manual">Çekmek için düğmeye basın.</string>
+    <string name="cm_shooting">Fotoğraf çekiliyor…</string>
+    <string name="cm_shooting_note">Telefonu oynatmayın.</string>
+    <string name="cm_shot_failed">Fotoğraf çekilemedi. Yeniden deneyin.</string>
+    <string name="cm_camera_failed">Kamera açılamadı. Galeriden fotoğraf seçebilirsiniz.</string>
+    <string name="cm_open_settings">Ayarları aç</string>
+
+    <!-- Sonuç ekranı -->
+    <string name="cm_review_title">Ölçülen parça</string>
+    <string name="cm_measuring">Para ve parça ölçülüyor…</string>
+    <string name="cm_tap_coin">Fotoğraftaki paraya dokunun (%1$s)</string>
+    <string name="cm_tap_coin_failed">Para (%1$s) bulunamadı. Paranın ortasına dokunun.</string>
+    <string name="cm_coin_help">Paranın kenarı net seçilemedi. Parayı farklı renkte bir zemine koyun, parlamayı önleyin ve yeniden çekin.</string>
+    <string name="cm_tap_part">Parçaya dokunun</string>
+    <string name="cm_hint_edit">Tipini seçmek için deliğe, düzeltmek için ölçüye dokunun</string>
+    <string name="cm_size_line">%1$s × %2$s × %3$s mm</string>
+    <string name="cm_error_coin">Tahmini hata ±%1$s mm · %2$s ile ölçüldü. Bir kumpas ölçüsü bunu iyileştirir.</string>
+    <string name="cm_error_caliper">Tahmini hata ±%1$s mm · kumpas ölçünüze göre ölçeklendi</string>
+    <string name="cm_mm">%1$s mm</string>
+    <string name="cm_caliper">Kumpas ölçüsü</string>
+    <string name="cm_caliper_none">Ekle (isteğe bağlı)</string>
+    <string name="cm_chip_coin">Para: %1$s</string>
+    <string name="cm_chip_round">Yuvarlama: %1$s</string>
+    <string name="cm_chip_tidy">Akıllı düzeltme</string>
+    <string name="cm_chip_outline">Kontur ayarları</string>
+    <string name="cm_off">kapalı</string>
+    <string name="cm_make_solid">Katı model</string>
+    <string name="cm_make_drawing">Teknik resim</string>
+    <string name="cm_retake">Yeniden çek</string>
+    <string name="cm_rename">Parçayı adlandır</string>
+    <string name="cm_apply">Uygula</string>
+    <string name="cm_choose">Seç</string>
+    <string name="cm_dismiss">Kapat</string>
+    <string name="cm_later">Sonra</string>
+    <string name="cm_continue">Bununla devam et</string>
+    <string name="cm_memory">Telefonun belleği yetmedi. Diğer uygulamaları kapatıp yeniden deneyin.</string>
+    <string name="cm_failed">Parça ölçülemedi. Başka bir fotoğraf deneyin.</string>
+    <string name="cm_tip_round">Ölçüler tam sayıya çok yakın. %1$s × %2$s mm yapılsın mı?</string>
+    <string name="cm_tip_ring">Bir deliğin çevresinde halka görünüyor. Havşa olabilir.</string>
+    <string name="cm_tip_blind">Yüzeyde bir daire (?) görünüyor. Kör delik olabilir.</string>
+
+    <string name="cm_warn_title">Daha iyi bir fotoğraf çekilebilir</string>
+    <string name="cm_warn_border">• Parça fotoğrafa sığmamış. Daha büyük bir parça boyu seçip telefonu yukarıdan tutun.</string>
+    <string name="cm_warn_blur">• Fotoğraf bulanık. Telefonu sabit tutun, netlemek için parçaya dokunun.</string>
+    <string name="cm_warn_tilt">• Telefon %1$d° eğikti. Düz tutun.</string>
+    <string name="cm_warn_dark">• Fotoğraf karanlık. Daha çok ışık kullanın.</string>
+    <string name="cm_warn_bright">• Fotoğraf fazla parlak. Doğrudan ışıktan ve parlamadan kaçının.</string>
+    <string name="cm_warn_coin">• Para kenarının bir bölümü görünmüyor. Gölgeyi ve başka cisimleri paradan uzak tutun.</string>
+
+    <string name="cm_thickness_title">Parçanın kalınlığı kaç?</string>
+    <string name="cm_thickness_note">Fotoğraf üstten çekildiği için kalınlık görünmez. Katı model için gerekir, diğer ölçüleri de doğru yapar.</string>
+    <string name="cm_radius">Yarıçap</string>
+    <string name="cm_dim_found">Fotoğraftan bulunan: %1$s mm</string>
+    <string name="cm_dim_whole">Kumpasla ölçtüm: bütün parçayı buna göre ölçekle</string>
+    <string name="cm_dim_only">Yalnız bu ölçüyü değiştir</string>
+    <string name="cm_caliper_remove">Kumpas ölçüsünü kaldır</string>
+    <string name="cm_edit_remove">Değişikliği geri al</string>
+    <string name="cm_mismatch_title">Ölçüler uyuşmuyor</string>
+    <string name="cm_mismatch">Girdiğiniz ölçü fotoğraftan %%%1$d farklı. Fotoğraftaki para başka olabilir: şu an %2$s seçili.</string>
+    <string name="cm_mismatch_other">Fotoğraf %1$s ile uyuşuyor.</string>
+    <string name="cm_mismatch_switch">Para %1$s</string>
+    <string name="cm_mismatch_apply">Benim ölçümü kullan</string>
+    <string name="cm_round_title">Ölçüleri yuvarla</string>
+    <string name="cm_round_off">Yuvarlama yapma</string>
+    <string name="cm_detail">Ayrıntı (küçük şekiller kayboluyorsa artırın, kenarlar dalgalıysa azaltın)</string>
+    <string name="cm_pick_part">Parçayı yeniden seç</string>
+    <string name="cm_from_left">Sol kenardan</string>
+    <string name="cm_from_bottom">Alt kenardan</string>
+
+    <!-- Delik -->
+    <string name="cm_hole_found">Ölçülen: Ø%1$s mm</string>
+    <string name="cm_type_through">Boydan boya</string>
+    <string name="cm_type_blind">Kör (derinlik verilir)</string>
+    <string name="cm_type_thread">Dişli (M)</string>
+    <string name="cm_type_cbore">Silindirik havşa (imbus yuvası)</string>
+    <string name="cm_type_csink">Konik havşa (havşa başlı vida)</string>
+    <string name="cm_type_pocket">Cep (derinlik verilir)</string>
+    <string name="cm_slot_title">Kanal / boşluk</string>
+    <string name="cm_depth">Derinlik</string>
+    <string name="cm_bore_d">Havşa çapı</string>
+    <string name="cm_bore_depth">Havşa derinliği</string>
+    <string name="cm_sink_d">Havşa ağız çapı</string>
+    <string name="cm_sink_angle">Havşa açısı</string>
+    <string name="cm_drill">matkap Ø%1$s</string>
+    <string name="cm_thread_depth_note">Diş boydan boyaysa derinliği boş bırakın. Modele kılavuz matkabı çapında delik işlenir.</string>
+    <string name="cm_apply_same">Bu çaptaki %1$d deliğin hepsine uygula</string>
+    <string name="cm_ignore">Yok say</string>
+    <string name="cm_need_value">Bir değer girin</string>
+    <string name="cm_depth_limit">Kalınlıktan (%1$s mm) küçük olmalı</string>
+    <string name="cm_bigger_than_hole">Delikten büyük olmalı</string>
+
+    <!-- Çıktılar -->
+    <string name="cm_err_bad">Kontur kendini kesiyor. Kontur ayarlarından ayrıntıyı değiştirin ya da yeniden çekin.</string>
+    <string name="cm_result_title">Katı model hazır</string>
+    <string name="cm_result">%1$s × %2$s × %3$s mm · tahmini ±%6$s mm\nHacim %4$s cm³ · çelikte yaklaşık %5$s g\nKritik ölçüleri kumpasla kontrol edin.</string>
+    <string name="cm_row_view">3B görüntüle</string>
+    <string name="cm_row_view_note">Döndür, ölç, kesit al, AR</string>
+    <string name="cm_row_drawing">Teknik resim</string>
+    <string name="cm_row_drawing_note">Ölçülendirilmiş pafta, PDF ve DXF</string>
+    <string name="cm_dxf_title">Kesim için 1:1 DXF</string>
+    <string name="cm_row_dxf_note">Lazer, plazma ve su jeti</string>
+    <string name="cm_row_save_note">STEP, IGES, BREP</string>
+    <string name="cm_dxf_busy">DXF hazırlanıyor…</string>
+    <string name="cm_dxf_note">Kontur gerçek ölçüde (1:1, mm). KESIM katmanı kesim çizgileridir. ISARET katmanında kör delik, havşa ve dişler bilgi için durur.</string>
+
+    <!-- Rehber -->
+    <string name="cm_back">Geri</string>
+    <string name="cm_next">İleri</string>
+    <string name="cm_start">Başla</string>
+    <string name="cm_guide1_title">1. Parça ve para yan yana</string>
+    <string name="cm_guide1">Parçayı farklı renkte, düz bir zemine yatırın. Yanına, aynı zemine bir madeni para koyun. Birbirine değmesinler.</string>
+    <string name="cm_guide2_title">2. Telefonu üstte düz tutun</string>
+    <string name="cm_guide2">Tam tepeden çekin; küçük parçada 20–25 cm yukarıdan. Telefon düz olunca sağ üstteki kabarcık yeşil olur.</string>
+    <string name="cm_guide3_title">3. Parayı daireye getirin</string>
+    <string name="cm_guide3">Önce ülkenizi ve paranızı seçin. Para daireyi doldurunca telefonu sabit tutun, fotoğraf kendiliğinden çekilir.</string>
+    <string name="cm_guide4_title">4. Ölçüleri kontrol edin</string>
+    <string name="cm_guide4">Kalınlığı girin. Kumpasınız varsa bir ölçü yazın, diğerleri ona göre düzelir. Deliğe dokunup dişli, havşalı ya da kör yapabilirsiniz.</string>
+</resources>

@@ -1,0 +1,99 @@
+name: Emulator screen check
+
+# Uygulamayı gerçek APK ile sanal telefonda açar, fotoğraftan model ekranlarını gezer ve ekran görüntüsü alır.
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - ".github/emulator/**"
+      - ".github/workflows/emulator-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screens:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [types, modules]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
+      - name: Yapay fotoğraflar
+        run: |
+          mkdir -p foto
+          cd step-viewer-android/app/src/main/cpp
+          g++ -std=c++17 -O2 host_test/photo_vision_test.cpp photo_vision.cpp -o /tmp/pv -lpthread
+          g++ -std=c++17 -O2 host_test/photo_views_test.cpp photo_vision.cpp photo_views.cpp -o /tmp/pv3 -lpthread
+          cd "$GITHUB_WORKSPACE"
+          PV_ONLY=1 /tmp/pv3 2 --part lbraket --dump foto; PV_ONLY=1 /tmp/pv3 2 --turned --part flans --dump foto
+          rm -f foto/*_duz.ppm
+          for p in flans braket kucuk; do PV_FIELD=210 /tmp/pv 3 --part $p --dump foto > /dev/null || true; done
+          pip install -q pillow
+          python3 -c "
+          import glob
+          from PIL import Image
+          for f in glob.glob('foto/*_foto.ppm'): Image.open(f).save(f.replace('_foto.ppm','.jpg'), quality=92)
+          for e in ('ust','on','yan','uc'):
+              for f in glob.glob('foto/*_'+e+'.ppm'): Image.open(f).save(f.replace('.ppm','.jpg'), quality=92)"
+          ls foto/*.jpg
+      - name: Android görüntüsünü indir
+        timeout-minutes: 8
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)"
+          yes | "$SM/sdkmanager" --licenses > /dev/null || true
+          "$SM/sdkmanager" emulator platform-tools "system-images;android-34;google_apis;x86_64" | tail -3
+          echo no | "$SM/avdmanager" create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_6
+          ls -l /dev/kvm; ls ~/.android/avd ~/.config/.android/avd 2>/dev/null || true
+      - name: Sanal telefonu aç
+        timeout-minutes: 7
+        run: |
+          export ANDROID_AVD_HOME="$(dirname "$(find ~ -maxdepth 5 -name t.ini 2>/dev/null | head -1)")"
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd t -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -memory 4096 -camera-back emulated > emu.log 2>&1 &
+          for i in $(seq 1 100); do
+            [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && echo "acildi: $((i * 3)) sn" && exit 0
+            sleep 3
+          done
+          cat emu.log; "$ADB" devices; exit 1
+      - name: Aynı uygulama kodunun APK'sı (gerekirse derleme beklenir)
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          API="repos/$GITHUB_REPOSITORY/actions/workflows/step-viewer-android.yml/runs"
+          R=""
+          for i in $(seq 1 45); do
+            while IFS=$'\t' read -r id sha; do
+              if git diff --quiet "$sha" "$GITHUB_SHA" -- step-viewer-android 2>/dev/null; then R="$id"; break; fi
+            done < <(gh api "$API?branch=$GITHUB_REF_NAME&status=success&per_page=10" --jq '.workflow_runs[] | [.id, .head_sha] | @tsv')
+            [ -n "$R" ] && break
+            sleep 15
+          done
+          [ -n "$R" ] || { echo "uygun derleme yok"; exit 1; }
+          echo "derleme: $R"
+          gh run download "$R" -R "$GITHUB_REPOSITORY" -n step-viewer-apk -D apk
+          ls -l apk
+      - name: Ekranları gez
+        env:
+          PARTS: ${{ matrix.part }}
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          python3 .github/emulator/run.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screens-${{ matrix.part }}
+          path: out

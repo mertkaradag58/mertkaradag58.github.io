@@ -227,22 +227,26 @@ class MainActivity : AppCompatActivity() {
 
     private val settingsLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val data = result.data ?: return@registerForActivityResult
-            when (data.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
+            when (result.data?.getStringExtra(SettingsActivity.EXTRA_ACTION)) {
                 SettingsActivity.ACTION_BUY -> billing.buyAdFree(this)
                 SettingsActivity.ACTION_RESTORE -> billing.restore()
                 SettingsActivity.ACTION_PRIVACY -> ads.showPrivacyOptions()
                 SettingsActivity.ACTION_TUTORIAL -> Onboarding(this) {}.show()
                 SettingsActivity.ACTION_ABOUT -> showAbout()
             }
-            if (data.getBooleanExtra(SettingsActivity.EXTRA_QUALITY_CHANGED, false)) {
+            // Ağ kalitesi değiştiyse açık model yeni kaliteyle yeniden okunur
+            if (settingsQuality >= 0 && settingsQuality != Prefs.meshQuality) {
                 val uri = currentUri
                 if (uri != null && currentMesh != null) {
                     Toast.makeText(this, R.string.quality_reload, Toast.LENGTH_SHORT).show()
                     loadModel(uri, persist = false)
                 }
             }
+            settingsQuality = -1
         }
+
+    /** Ayarlar açılırken geçerli olan ağ kalitesi. */
+    private var settingsQuality = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -304,6 +308,7 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton(R.string.cancel, null)
                     .show()
             },
+            onBuyPro = { billing.buyAdFree(this) },
         )
         home.build()
         updateDisplayLabel()
@@ -311,11 +316,15 @@ class MainActivity : AppCompatActivity() {
         ads = Ads(this, findViewById(R.id.ad_container))
         billing = Billing(
             context = this,
-            onAdFreeChanged = { adFree -> if (adFree) ads.disable() else ads.enable() },
+            onAdFreeChanged = { adFree ->
+                if (adFree) ads.disable() else ads.enable()
+                home.setPro(adFree)
+            },
             onMessage = { res -> if (!isDestroyed) Toast.makeText(this, res, Toast.LENGTH_LONG).show() },
         )
         // Reklamsız alınmışsa reklam altyapısı (ve onay formu) hiç başlatılmaz
         pro = ProGate(this, billing)
+        home.setPro(billing.adFree)
         if (billing.adFree) ads.disable() else ads.start()
         billing.start()
 
@@ -452,6 +461,7 @@ class MainActivity : AppCompatActivity() {
             .putExtra(SettingsActivity.EXTRA_AD_FREE, billing.adFree)
             .putExtra(SettingsActivity.EXTRA_PRIVACY, ads.privacyOptionsRequired)
         if (currentMesh != null) Session.camera = modelView.saveCameraState()
+        settingsQuality = Prefs.meshQuality
         settingsLauncher.launch(i)
     }
 
@@ -501,8 +511,11 @@ class MainActivity : AppCompatActivity() {
     private fun setupBackHandling() {
         onBackPressedDispatcher.addCallback(this) {
             when {
+                loading && progressCancel.visibility == View.VISIBLE -> cancelLoad()
+                pickTarget != PICK_NONE || dxfPickMode || sheetPickMode -> stopAllPicks()
                 measureMode -> setMeasureMode(false)
                 selectMode -> setSelectMode(false)
+                explodeCard.visibility == View.VISIBLE -> closeExplode()
                 sectionOn -> setSection(false)
                 else -> {
                     isEnabled = false
@@ -786,9 +799,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     // -----------------------------------------------------------------------
-    /** Fotoğraftan kaba katı model (STEP) ekranı. */
+    /** Fotoğraftan ya da teknik resimden katı: önce parça türü sorulur. */
     private fun openPhotoCad() {
-        startActivity(Intent(this, com.mertkaradag.stepviewer.photocad.PhotoCadActivity::class.java))
+        startActivity(Intent(this, com.mertkaradag.stepviewer.photocad.PartTypeActivity::class.java))
     }
 
     // Dosya açma
@@ -831,10 +844,22 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    /** Fotoğraftan modelden "Teknik resim" ile gelindi: dosya açılınca teknik resim başlatılır. */
+    private var drawingAfterLoad = false
+
+    /** Fotoğraftan modelde seçilen dişler ("çap:diş;..."); yalnız o dosya açıkken geçerlidir. */
+    private var threadHints = ""
+
     private fun handleIntent(intent: Intent?): Boolean {
         if (intent?.action == Intent.ACTION_VIEW) {
             intent.data?.let {
+                // Başka bir dosya açılıyorken gelen istek reddedilir; bayraklar o dosyaya yapışmasın
+                val free = !loading
                 loadModel(it, persist = true)
+                if (free) {
+                    drawingAfterLoad = intent.getBooleanExtra(EXTRA_OPEN_DRAWING, false)
+                    threadHints = intent.getStringExtra(EXTRA_THREADS).orEmpty()
+                }
                 return true
             }
         }
@@ -892,6 +917,8 @@ class MainActivity : AppCompatActivity() {
             return
         }
         loading = true
+        drawingAfterLoad = false
+        threadHints = ""
         val token = ++loadToken
         val name = displayName(uri)
         startProgress(getString(R.string.loading_file, name))
@@ -1141,7 +1168,7 @@ class MainActivity : AppCompatActivity() {
         currentUri = null
         Session.clear()
         notes.clear()
-        stopPick()
+        stopAllPicks()
         modelView.visibility = View.VISIBLE
         setMeasureMode(false)
         setSelectMode(false)
@@ -1191,7 +1218,7 @@ class MainActivity : AppCompatActivity() {
         currentName = name
         notes.load(name)
         sectionFace = null
-        stopPick()
+        stopAllPicks()
         partVisible = BooleanArray(mesh.partCount) { true }
         partColor = IntArray(mesh.partCount)
         partTransparent = BooleanArray(mesh.partCount)
@@ -1204,7 +1231,6 @@ class MainActivity : AppCompatActivity() {
         clearHoleSelection()
         holeCache = null
         holeCacheMesh = null
-        stopDxfPick()
 
         modelView.setMesh(mesh)
         modelView.setDisplayMode(displayMode)
@@ -1248,6 +1274,12 @@ class MainActivity : AppCompatActivity() {
         if (!restoring) {
             Session.camera = null
             afterFirstFrame(mesh)
+        }
+        if (drawingAfterLoad) {
+            drawingAfterLoad = false
+            modelView.postDelayed({
+                if (!isDestroyed && mesh === currentMesh) pro.run("drawing", getString(R.string.t_drawing)) { showDrawing() }
+            }, 500)
         }
     }
 
@@ -1329,10 +1361,7 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.explode_measure_off, Toast.LENGTH_SHORT).show()
         }
         if (enabled && selectMode) setSelectMode(false)
-        if (enabled) {
-            stopDxfPick()
-            stopSheetPick()
-        }
+        if (enabled) stopAllPicks()
         measureMode = enabled
         setToolActive(toolMeasure, enabled)
         measureCard.visibility = if (enabled && currentMesh != null) View.VISIBLE else View.GONE
@@ -1500,7 +1529,7 @@ class MainActivity : AppCompatActivity() {
     private fun setSelectMode(enabled: Boolean) {
         val on = enabled && currentMesh != null
         if (on && measureMode) setMeasureMode(false)
-        if (on) stopDxfPick()
+        if (on) stopAllPicks()
         selectMode = on
         setToolActive(toolSelect, on)
         if (!on) setSelection(-1, -1) else updateSelectCard()
@@ -1947,6 +1976,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (measureMode) setMeasureMode(false)
+        stopAllPicks() // seçim gerçek geometri üzerinde yapılır
         explodeCard.visibility = View.VISIBLE
         if (explode == null) {
             executor.execute {
@@ -2091,8 +2121,11 @@ class MainActivity : AppCompatActivity() {
     private fun exportPartName(mesh: StepMesh, p: Int): String =
         mesh.partName(p, getString(R.string.part_fallback, p + 1))
 
-    private fun baseFileName(): String =
-        currentName.substringBeforeLast('.').ifBlank { "model" }
+    /** Kaydedilecek dosyaların adı: uzantısız; ZIP içinden açıldıysa arşiv adı atılır. */
+    private fun baseFileName(): String {
+        val own = Regex("^(.+) \\(.+\\.zip\\)$", RegexOption.IGNORE_CASE).find(currentName)?.groupValues?.get(1) ?: currentName
+        return own.substringBeforeLast('.').replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]+"), "_").trim().ifBlank { "model" }
+    }
 
     private fun showExportDialog() {
         val mesh = currentMesh ?: return
@@ -2374,6 +2407,7 @@ class MainActivity : AppCompatActivity() {
         if (selectMode) setSelectMode(false)
         if (explodeFactor > 0f) closeExplode()
         clearHoleSelection()
+        stopAllPicks()
         dxfPickMode = true
         dxfSnackbar?.dismiss()
         val bar = Snackbar.make(findViewById(R.id.model_view), R.string.dxf_pick_hint, Snackbar.LENGTH_INDEFINITE)
@@ -2435,7 +2469,7 @@ class MainActivity : AppCompatActivity() {
                         pendingDxf = text
                         exportDxf.launch(baseFileName() + "_kesim.dxf")
                     }
-                    .setNeutralButton(R.string.menu_share) { _, _ -> shareDxf(text) }
+                    .setNeutralButton(R.string.share_file) { _, _ -> shareDxf(text) }
                     .setNegativeButton(R.string.cancel, null)
                     .setOnDismissListener {
                         holeHighlight = IntArray(0)
@@ -2469,7 +2503,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(Intent.EXTRA_TEXT, currentName)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+            startActivity(Intent.createChooser(send, getString(R.string.share_file)))
             adAfterShare = true
         } catch (e: Exception) {
             Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -2512,7 +2546,10 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val visible = partVisible.copyOf()
-        if (visible.none { it }) return
+        if (visible.none { it }) {
+            Toast.makeText(this, R.string.export_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
         showBusy(getString(R.string.drawing_busy))
         executor.execute {
             val bom = try {
@@ -2612,7 +2649,8 @@ class MainActivity : AppCompatActivity() {
             "L_surface" to R.string.dw_l_surface, "L_scale" to R.string.dw_l_scale, "L_paper" to R.string.dw_l_paper,
             "L_proj" to R.string.dw_l_proj, "L_unit" to R.string.dw_l_unit, "L_dwgno" to R.string.dw_l_dwgno,
             "L_rev" to R.string.dw_l_rev, "L_sheet" to R.string.dw_l_sheet, "L_notes" to R.string.dw_l_notes,
-            "W_depth" to R.string.dw_w_depth, "W_cbore" to R.string.dw_w_cbore, "W_csink" to R.string.dw_w_csink,
+            "W_slot" to R.string.dw_w_slot, "W_groove" to R.string.dw_w_groove, "W_hole" to R.string.dw_w_hole,
+            "L_holetable" to R.string.dw_l_holetable, "L_revdesc" to R.string.dw_l_revdesc,
             "W_pcd" to R.string.dw_w_pcd, "W_rnote" to R.string.dw_w_rnote,
             "B_pos" to R.string.dw_b_pos, "B_qty" to R.string.dw_b_qty, "B_name" to R.string.dw_b_name,
             "B_mat" to R.string.dw_b_mat, "B_size" to R.string.dw_b_size, "B_mass" to R.string.dw_b_mass,
@@ -2628,6 +2666,12 @@ class MainActivity : AppCompatActivity() {
         t["tolclass"] = tol
         t["surface"] = DrawingPrefs.surface
         t["rev"] = DrawingPrefs.revision
+        t["revdesc"] = if (DrawingPrefs.revision.trim() in listOf("", "A", "0", "00")) getString(R.string.dw_rev_first) else ""
+        t["threads"] = if (spec.threads) "1" else "0"
+        if (threadHints.isNotEmpty()) t["threadhint"] = threadHints
+        t["details"] = if (spec.details) "1" else "0"
+        t["gdt"] = if (spec.gdt) "1" else "0"
+        for ((k, v) in spec.tolerances) t["tol:$k"] = v
         t["sheet"] = "${index + 1} / $count"
         t["app"] = getString(R.string.dw_made_with)
         val hasBomSheet = specs.any { it.kind == DrawingSpec.KIND_BOM }
@@ -2768,7 +2812,7 @@ class MainActivity : AppCompatActivity() {
                         putExtra(Intent.EXTRA_TEXT, currentName)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                    startActivity(Intent.createChooser(send, getString(R.string.share_file)))
                     adAfterShare = true
                 } catch (e: Exception) {
                     Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -2814,7 +2858,10 @@ class MainActivity : AppCompatActivity() {
             title = if (parts.size == mesh.partCount) getString(R.string.info_scope_all, mesh.partCount)
             else getString(R.string.info_scope_visible, parts.size, mesh.partCount)
         }
-        if (parts.isEmpty()) return
+        if (parts.isEmpty()) {
+            Toast.makeText(this, R.string.export_nothing, Toast.LENGTH_SHORT).show()
+            return
+        }
         CostDialog(
             context = this,
             mesh = mesh,
@@ -2886,7 +2933,7 @@ class MainActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_TEXT, currentName)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                startActivity(Intent.createChooser(send, getString(R.string.share_file)))
                 adAfterShare = true
             } catch (e: Exception) {
                 Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -2905,11 +2952,14 @@ class MainActivity : AppCompatActivity() {
         }
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(200, 20, 23, 28) }
 
-        // Başlık
+        // Başlık (uzun dosya adı ortadan kısaltılır)
         paint.textSize = 16f * d
-        val titleW = paint.measureText(title)
+        val name = android.text.TextUtils.ellipsize(
+            title, android.text.TextPaint(paint), bmp.width - 48 * d, android.text.TextUtils.TruncateAt.MIDDLE,
+        ).toString()
+        val titleW = paint.measureText(name)
         canvas.drawRoundRect(RectF(12 * d, 12 * d, 12 * d + titleW + 24 * d, 48 * d), 12 * d, 12 * d, bg)
-        canvas.drawText(title, 24 * d, 36 * d, paint)
+        canvas.drawText(name, 24 * d, 36 * d, paint)
 
         // Ölçüm
         if (text.isNotBlank()) {
@@ -3104,7 +3154,7 @@ class MainActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_TEXT, currentName)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                startActivity(Intent.createChooser(send, getString(R.string.share_file)))
                 adAfterShare = true
             } catch (e: Exception) {
                 Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -3129,7 +3179,7 @@ class MainActivity : AppCompatActivity() {
         if (measureMode) setMeasureMode(false)
         if (selectMode) setSelectMode(false)
         if (explodeFactor > 0f) closeExplode()
-        stopDxfPick()
+        stopAllPicks()
         sheetPickMode = true
         sheetSnackbar?.dismiss()
         val bar = Snackbar.make(findViewById(R.id.model_view), R.string.sheet_pick_hint, Snackbar.LENGTH_INDEFINITE)
@@ -3222,8 +3272,8 @@ class MainActivity : AppCompatActivity() {
         if (currentMesh == null) return
         if (measureMode) setMeasureMode(false)
         if (selectMode) setSelectMode(false)
-        stopDxfPick()
-        pickSnackbar?.dismiss()
+        if (explodeFactor > 0f) closeExplode()
+        stopAllPicks()
         pickTarget = target
         val bar = Snackbar.make(findViewById(R.id.model_view), hint, Snackbar.LENGTH_INDEFINITE)
         bar.setAction(R.string.cancel) { }
@@ -3237,6 +3287,13 @@ class MainActivity : AppCompatActivity() {
         })
         pickSnackbar = bar
         bar.show()
+    }
+
+    /** Dokunarak seçim bekleyen bütün işler (not, kesit yüzeyi, DXF, sac) birbirini iptal eder. */
+    private fun stopAllPicks() {
+        stopPick()
+        stopDxfPick()
+        stopSheetPick()
     }
 
     private fun stopPick() {
@@ -3332,6 +3389,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Açılan dosyanın teknik resmi hemen hazırlansın (fotoğraftan model ekranından). */
+        const val EXTRA_OPEN_DRAWING = "open_drawing"
+        const val EXTRA_THREADS = "thread_hints"
         /** Bundan çok satırlı parça listesi montaj resmine sığmaz; ayrı sayfaya çıkar. */
         private const val BOM_ROWS_ON_SHEET = 16
         private const val MENU_INFO = 1

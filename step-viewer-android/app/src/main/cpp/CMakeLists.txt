@@ -48,6 +48,9 @@ add_library(stepviewer SHARED
   drawing_sheet.cpp
   photo_cad.cpp
   photo_cad_jni.cpp
+  photo_vision.cpp
+  photo_views.cpp
+  photo_vision_jni.cpp
   sheet_unfold.cpp)
 
 target_include_directories(stepviewer PRIVATE ${OCCT_INCLUDE_DIR} "${ASSIMP_PREFIX}/include")
@@ -61,4 +64,4 @@ target_link_options(stepviewer PRIVATE -Wl,--gc-sections -Wl,--exclude-libs,ALL
 target_link_libraries(stepviewer PRIVATE
   -Wl,--start-group ${OCCT_LIBS} -Wl,--end-group
   "${ASSIMP_PREFIX}/lib/libassimp.a" ${ASSIMP_ZLIB}
-  log android EGL GLESv2)
+  log android jnigraphics EGL GLESv2)

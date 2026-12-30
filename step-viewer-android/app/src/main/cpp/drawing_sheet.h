@@ -62,6 +62,10 @@ struct DrawingSheetResult {
   std::string scaleText = "1:1";
   bool sectionShown = false;
   int orientationUsed = 1;
+  // Dokunulabilir ölçüler: anahtar (tolerans metni "tol:<anahtar>" ile geri verilir), yazı ve
+  // kâğıttaki kutu (l, t, r, b)
+  std::vector<std::string> keys, keyTexts;
+  std::vector<float> keyRects;
 };
 
 bool MakeSheet(const DrawingSheetRequest& req, DrawingSheetResult& out);

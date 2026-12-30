@@ -189,6 +189,7 @@ class DxfActivity : AppCompatActivity() {
             val uri = intent.getStringExtra(EXTRA_THUMB_URI)
             if (uri != null) {
                 view.post {
+                    if (isDestroyed) return@post
                     val bmp = view.renderFit(512, 826) ?: return@post
                     executor.execute {
                         Thumbs.save(this, uri, bmp)

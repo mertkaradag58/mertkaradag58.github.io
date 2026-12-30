@@ -145,6 +145,9 @@ object DrawingPrefs {
     var numberPrefix: String
         get() = sp.getString("dw_prefix", "") ?: ""
         set(v) = sp.edit().putString("dw_prefix", v).apply()
+    var tolHintShown: Boolean
+        get() = sp.getBoolean("dw_tol_hint", false)
+        set(v) = sp.edit().putBoolean("dw_tol_hint", v).apply()
     var setupDone: Boolean
         get() = sp.getBoolean("dw_setup_done", false)
         set(v) = sp.edit().putBoolean("dw_setup_done", v).apply()

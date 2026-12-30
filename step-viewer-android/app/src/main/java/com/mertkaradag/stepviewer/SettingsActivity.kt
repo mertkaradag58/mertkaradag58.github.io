@@ -112,9 +112,17 @@ class SettingsActivity : AppCompatActivity() {
             if (Prefs.theme != v) {
                 Prefs.theme = v
                 // Arka plan temaya göre olsun (aksi halde tema değişikliği görünmeyebilir)
+                val hadBackground = Prefs.background != Prefs.BG_AUTO
                 Prefs.background = Prefs.BG_AUTO
                 // Gece kipi değişirse AppCompat ekranları kendisi yeniden oluşturur
                 Prefs.applyNightMode()
+                // Değişmezse arka plan seçimi burada tazelenir ("Otomatik" işaretli görünsün)
+                if (hadBackground) content.post {
+                    if (!isFinishing && !isDestroyed) {
+                        content.removeAllViews()
+                        build()
+                    }
+                }
             }
         }
         chipRow(
@@ -186,7 +194,6 @@ class SettingsActivity : AppCompatActivity() {
             Prefs.meshQuality.toString(),
         ) {
             Prefs.meshQuality = it.toInt()
-            setResult(RESULT_OK, Intent().putExtra(EXTRA_QUALITY_CHANGED, true))
         }
 
         // --- Dil ---
@@ -252,7 +259,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun section(title: Int) {
         content.addView(TextView(this).apply {
-            text = getString(title).uppercase()
+            text = getString(title).uppercase(java.util.Locale.getDefault())
             textSize = 12f
             letterSpacing = 0.08f
             setTypeface(typeface, Typeface.BOLD)
@@ -405,7 +412,6 @@ class SettingsActivity : AppCompatActivity() {
         const val EXTRA_AD_FREE = "ad_free"
         const val EXTRA_PRIVACY = "privacy"
         const val EXTRA_ACTION = "action"
-        const val EXTRA_QUALITY_CHANGED = "quality_changed"
         const val ACTION_BUY = "buy"
         const val ACTION_RESTORE = "restore"
         const val ACTION_PRIVACY = "privacy"

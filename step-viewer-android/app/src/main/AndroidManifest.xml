@@ -46,6 +46,33 @@
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.StepViewer" />
 
+        <!-- "Ne tür bir parça?": fotoğraftan / teknik resimden katıya giriş -->
+        <activity
+            android:name=".photocad.PartTypeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="false"
+            android:theme="@style/Theme.StepViewer" />
+        <!-- Üç fotoğraftan (üst, ön, yan) ve iki fotoğraftan (döner parça) katı -->
+        <activity
+            android:name=".photocad.MultiMeasureActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan"
+            android:theme="@style/Theme.StepViewer" />
+
+        <!-- Para ile ölçülü çekim ve sonuç ekranı -->
+        <activity
+            android:name=".photocad.CoinCameraActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.StepViewer" />
+        <activity
+            android:name=".photocad.MeasureActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan"
+            android:theme="@style/Theme.StepViewer" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|smallestScreenSize"

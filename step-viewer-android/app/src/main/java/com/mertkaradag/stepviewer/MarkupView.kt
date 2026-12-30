@@ -72,7 +72,14 @@ class MarkupView(context: Context, private val image: Bitmap) : View(context) {
 
     fun addText(x: Float, y: Float, text: String) {
         if (text.isBlank()) return
-        marks += Mark.Label(color, x, y, text.trim())
+        val t = text.trim()
+        // Yazı görüntünün kenarından taşmasın
+        textPaint.textSize = baseStroke * 5.5f
+        val pad = baseStroke * 2f
+        val fm = textPaint.fontMetrics
+        val lx = min(x, image.width - pad - textPaint.measureText(t)).coerceAtLeast(pad)
+        val ly = y.coerceIn(pad - fm.ascent, max(pad - fm.ascent, image.height - pad - fm.descent))
+        marks += Mark.Label(color, lx, ly, t)
         invalidate()
         onChanged?.invoke()
     }
@@ -159,6 +166,9 @@ class MarkupView(context: Context, private val image: Bitmap) : View(context) {
                 val fm = textPaint.fontMetrics
                 val top = m.y + fm.ascent - pad
                 val bottom = m.y + fm.descent + pad
+                // Koyu renkli yazı koyu zeminde okunmaz: zemini açık yap
+                val dark = Color.red(m.color) + Color.green(m.color) + Color.blue(m.color) < 120
+                labelBg.color = if (dark) Color.argb(225, 255, 255, 255) else Color.argb(210, 20, 23, 28)
                 c.drawRoundRect(RectF(m.x - pad, top, m.x + w + pad, bottom), pad, pad, labelBg)
                 c.drawText(m.text, m.x, m.y, textPaint)
             }
@@ -200,8 +210,16 @@ class MarkupView(context: Context, private val image: Bitmap) : View(context) {
             }
             MotionEvent.ACTION_UP -> {
                 current?.let {
-                    marks += it
-                    onChanged?.invoke()
+                    // Sürüklemeden dokunulan ok ve kutu görünmez: listeye eklenip "geri al"ı şaşırtmasın
+                    val empty = when (it) {
+                        is Mark.Arrow -> hypot(it.x1 - it.x0, it.y1 - it.y0) < baseStroke * 2f
+                        is Mark.Box -> hypot(it.x1 - it.x0, it.y1 - it.y0) < baseStroke * 2f
+                        else -> false
+                    }
+                    if (!empty) {
+                        marks += it
+                        onChanged?.invoke()
+                    }
                 }
                 current = null
                 invalidate()

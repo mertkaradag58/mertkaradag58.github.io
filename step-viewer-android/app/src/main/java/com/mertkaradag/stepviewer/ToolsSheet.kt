@@ -21,13 +21,13 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextView
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDragHandleView
 import com.google.android.material.tabs.TabLayout
-import java.util.Locale
 import kotlin.math.abs
 
 /**
@@ -188,6 +188,7 @@ class ToolsSheet(
             addView(root)
         }
         dialog.setContentView(scroll)
+        dialog.fitKeyboard(scroll)
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
         dialog.show()
@@ -222,6 +223,8 @@ class ToolsSheet(
                 old.alpha = 1f
             }
             .start()
+        // Hızla geri dönülürse sayfanın eski kapanış hareketi onu yeniden gizlemesin
+        new.animate().cancel()
         new.visibility = View.VISIBLE
         new.alpha = 1f
         new.translationX = dir * 48 * d
@@ -274,9 +277,10 @@ class ToolsSheet(
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
         }
-        // Son satırı boşlukla doldur (kutucuklar eşit genişlikte kalsın)
+        // Son satırı boşlukla doldur (kutucuklar eşit genişlikte kalsın). Boşluk da satır boyunda olmalı:
+        // sabit boylu olursa satırın yüksekliği ondan alınır ve kutucuklar görünmez.
         val rest = (cols - list.size % cols) % cols
-        repeat(rest) { row?.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) }) }
+        repeat(rest) { row?.addView(Space(context), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }) }
         return grid
     }
 
@@ -435,9 +439,6 @@ class ToolsSheet(
     // Arama
     // -----------------------------------------------------------------------
 
-    private fun normalize(s: String) = s.lowercase(Locale.getDefault())
-        .replace('ı', 'i').replace('ş', 's').replace('ğ', 'g').replace('ü', 'u').replace('ö', 'o').replace('ç', 'c')
-
     private fun runSearch(q: String) {
         if (q.isEmpty()) {
             searchResults.visibility = View.GONE
@@ -447,9 +448,9 @@ class ToolsSheet(
             recentRow.visibility = if ((recentRow as ViewGroup).childCount > 0) View.VISIBLE else View.GONE
             return
         }
-        val nq = normalize(q)
+        val nq = searchFold(q)
         val hits = tools.filter { t ->
-            normalize(t.title + " " + (t.caption ?: "") + " " + t.keywords).contains(nq)
+            searchFold(t.title + " " + (t.caption ?: "") + " " + t.keywords).contains(nq)
         }
         tabs.visibility = View.GONE
         pageFrame.visibility = View.GONE

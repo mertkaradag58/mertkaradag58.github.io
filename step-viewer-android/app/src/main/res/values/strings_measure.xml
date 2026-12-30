@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Para ile ölçülü fotoğraf: kamera, sonuç ekranı, rehber -->
+<resources>
+    <string name="pc_method_coin">Camera + coin, measured (recommended) · 1 photo from above</string>
+    <string name="cm_default_name">photo-part</string>
+
+    <!-- Para seçimi -->
+    <string name="cm_coin_title">Which coin did you place?</string>
+    <string name="cm_coin_note">The real size of the part is calculated from the diameter of this coin.</string>
+    <string name="cm_country_title">Country</string>
+    <string name="cm_country_search">Search country</string>
+    <string name="cm_coin_custom">Not listed: enter its diameter</string>
+    <string name="cm_coin_custom_hint">Diameter</string>
+    <string name="cm_coin_custom_note">Measure the coin (or any flat round disc) with a caliper.</string>
+    <string name="cm_coin_custom_range">Enter a value between 10 and 60 mm</string>
+    <string name="cm_coin_round_only">Only fully round coins are listed. Coins with straight sides give wrong sizes.</string>
+    <string name="cm_choose_coin">Choose a coin</string>
+    <string name="cm_choose_coin_note">Tell the app which coin you placed next to the part.</string>
+
+    <!-- Kamera -->
+    <string name="cm_size_s">Small ≤ 12 cm</string>
+    <string name="cm_size_m">Medium ≤ 20 cm</string>
+    <string name="cm_size_l">Large ≤ 30 cm</string>
+    <string name="cm_torch">Light</string>
+    <string name="cm_auto_on">Auto: on</string>
+    <string name="cm_auto_off">Auto: off</string>
+    <string name="cm_place_title">Bring the coin into the circle</string>
+    <string name="cm_place_note">Put the coin next to the part, on the same surface. The part goes inside the frame.</string>
+    <string name="cm_ring_note">The coin should fill the circle.</string>
+    <string name="cm_closer">Move a little closer</string>
+    <string name="cm_farther">Move a little away</string>
+    <string name="cm_level_title">Hold the phone level</string>
+    <string name="cm_level_note">Bring the bubble at the top right to the centre.</string>
+    <string name="cm_dark_title">Too dark</string>
+    <string name="cm_dark_note">Turn on a light or use the light button above.</string>
+    <string name="cm_ready_title">Ready, hold still</string>
+    <string name="cm_ready_auto">The photo is taken automatically.</string>
+    <string name="cm_ready_manual">Press the button to take the photo.</string>
+    <string name="cm_shooting">Taking the photo…</string>
+    <string name="cm_shooting_note">Do not move the phone.</string>
+    <string name="cm_shot_failed">The photo could not be taken. Try again.</string>
+    <string name="cm_camera_failed">The camera could not be opened. You can choose a photo from the gallery.</string>
+    <string name="cm_open_settings">Open settings</string>
+
+    <!-- Sonuç ekranı -->
+    <string name="cm_review_title">Measured part</string>
+    <string name="cm_measuring">Measuring the coin and the part…</string>
+    <string name="cm_tap_coin">Tap the coin in the photo (%1$s)</string>
+    <string name="cm_tap_coin_failed">The coin (%1$s) was not found. Tap the middle of the coin.</string>
+    <string name="cm_coin_help">The edge of the coin could not be seen clearly. Put the coin on a surface of a different colour, avoid glare, and take the photo again.</string>
+    <string name="cm_tap_part">Tap the part</string>
+    <string name="cm_hint_edit">Tap a hole to choose its type, or a dimension to correct it</string>
+    <string name="cm_size_line">%1$s × %2$s × %3$s mm</string>
+    <string name="cm_error_coin">Estimated error ±%1$s mm · measured with %2$s. One caliper dimension improves it.</string>
+    <string name="cm_error_caliper">Estimated error ±%1$s mm · scaled to your caliper dimension</string>
+    <string name="cm_mm">%1$s mm</string>
+    <string name="cm_caliper">Caliper dimension</string>
+    <string name="cm_caliper_none">Add (optional)</string>
+    <string name="cm_chip_coin">Coin: %1$s</string>
+    <string name="cm_chip_round">Rounding: %1$s</string>
+    <string name="cm_chip_tidy">Smart correction</string>
+    <string name="cm_chip_outline">Outline settings</string>
+    <string name="cm_off">off</string>
+    <string name="cm_make_solid">Solid model</string>
+    <string name="cm_make_drawing">Drawing</string>
+    <string name="cm_retake">Take again</string>
+    <string name="cm_rename">Rename part</string>
+    <string name="cm_apply">Apply</string>
+    <string name="cm_choose">Choose</string>
+    <string name="cm_dismiss">Dismiss</string>
+    <string name="cm_later">Later</string>
+    <string name="cm_continue">Use anyway</string>
+    <string name="cm_memory">The phone ran out of memory. Close other apps and try again.</string>
+    <string name="cm_failed">The part could not be measured. Try another photo.</string>
+    <string name="cm_tip_round">The sizes are close to whole numbers. Round to %1$s × %2$s mm?</string>
+    <string name="cm_tip_ring">There is a ring around a hole. It may be a counterbore or a countersink.</string>
+    <string name="cm_tip_blind">There is a circle on the surface (?). It may be a blind hole.</string>
+
+    <string name="cm_warn_title">A better photo is possible</string>
+    <string name="cm_warn_border">• The part does not fit in the photo. Choose a larger part size and hold the phone higher.</string>
+    <string name="cm_warn_blur">• The photo is blurry. Hold the phone still and tap the part to focus.</string>
+    <string name="cm_warn_tilt">• The phone was tilted by %1$d°. Hold it level.</string>
+    <string name="cm_warn_dark">• The photo is dark. Use more light.</string>
+    <string name="cm_warn_bright">• The photo is overexposed. Avoid direct light and glare.</string>
+    <string name="cm_warn_coin">• Part of the coin edge is not visible. Keep shadows and other objects away from it.</string>
+
+    <string name="cm_thickness_title">How thick is the part?</string>
+    <string name="cm_thickness_note">The photo is taken from above, so thickness cannot be seen. It is needed for the solid model and also makes the other sizes accurate.</string>
+    <string name="cm_radius">Radius</string>
+    <string name="cm_dim_found">Measured from the photo: %1$s mm</string>
+    <string name="cm_dim_whole">I measured it with a caliper: scale the whole part to it</string>
+    <string name="cm_dim_only">Change only this dimension</string>
+    <string name="cm_caliper_remove">Remove caliper dimension</string>
+    <string name="cm_edit_remove">Undo change</string>
+    <string name="cm_mismatch_title">These sizes do not match</string>
+    <string name="cm_mismatch">Your dimension differs by %1$d%% from the photo. A different coin may be in the photo: %2$s is selected now.</string>
+    <string name="cm_mismatch_other">The photo matches a %1$s coin.</string>
+    <string name="cm_mismatch_switch">It is %1$s</string>
+    <string name="cm_mismatch_apply">Use my dimension</string>
+    <string name="cm_round_title">Round dimensions</string>
+    <string name="cm_round_off">Do not round</string>
+    <string name="cm_detail">Detail (increase if small shapes are lost, decrease if edges are wavy)</string>
+    <string name="cm_pick_part">Choose the part again</string>
+    <string name="cm_from_left">From the left edge</string>
+    <string name="cm_from_bottom">From the bottom edge</string>
+
+    <!-- Delik -->
+    <string name="cm_hole_found">Measured: Ø%1$s mm</string>
+    <string name="cm_type_through">Through</string>
+    <string name="cm_type_blind">Blind (with depth)</string>
+    <string name="cm_type_thread">Threaded (M)</string>
+    <string name="cm_type_cbore">Counterbore (socket head screw)</string>
+    <string name="cm_type_csink">Countersink (flat head screw)</string>
+    <string name="cm_type_pocket">Pocket (with depth)</string>
+    <string name="cm_slot_title">Slot / opening</string>
+    <string name="cm_depth">Depth</string>
+    <string name="cm_bore_d">Counterbore diameter</string>
+    <string name="cm_bore_depth">Counterbore depth</string>
+    <string name="cm_sink_d">Countersink diameter</string>
+    <string name="cm_sink_angle">Countersink angle</string>
+    <string name="cm_drill">drill Ø%1$s</string>
+    <string name="cm_thread_depth_note">Leave the depth empty for a thread that goes all the way through. The tap drill hole is modelled.</string>
+    <string name="cm_apply_same">Apply to all %1$d holes of this size</string>
+    <string name="cm_ignore">Ignore</string>
+    <string name="cm_need_value">Enter a value</string>
+    <string name="cm_depth_limit">Must be less than the thickness (%1$s mm)</string>
+    <string name="cm_bigger_than_hole">Must be larger than the hole</string>
+
+    <!-- Çıktılar -->
+    <string name="cm_err_bad">The outline crosses itself. Change the detail in Outline settings or take the photo again.</string>
+    <string name="cm_result_title">Solid model ready</string>
+    <string name="cm_result">%1$s × %2$s × %3$s mm · estimated ±%6$s mm\nVolume %4$s cm³ · about %5$s g in steel\nCheck critical dimensions with a caliper.</string>
+    <string name="cm_row_view">View in 3D</string>
+    <string name="cm_row_view_note">Rotate, measure, section, AR</string>
+    <string name="cm_row_drawing">Technical drawing</string>
+    <string name="cm_row_drawing_note">Dimensioned sheet, PDF and DXF</string>
+    <string name="cm_dxf_title">1:1 DXF for cutting</string>
+    <string name="cm_row_dxf_note">Laser, plasma and water jet</string>
+    <string name="cm_row_save_note">STEP, IGES, BREP</string>
+    <string name="cm_dxf_busy">Preparing the DXF…</string>
+    <string name="cm_dxf_note">The contour is at real size (1:1, mm). KESIM layer: cutting lines. ISARET layer: blind holes, countersinks and threads, for reference only.</string>
+
+    <!-- Rehber -->
+    <string name="cm_back">Back</string>
+    <string name="cm_next">Next</string>
+    <string name="cm_start">Start</string>
+    <string name="cm_guide1_title">1. Part and coin side by side</string>
+    <string name="cm_guide1">Lay the part flat on a plain surface of a different colour. Put a coin next to it, on the same surface. They must not touch.</string>
+    <string name="cm_guide2_title">2. Hold the phone level above</string>
+    <string name="cm_guide2">Shoot from directly above, 20–25 cm high for small parts. The bubble at the top right turns green when the phone is level.</string>
+    <string name="cm_guide3_title">3. Bring the coin into the circle</string>
+    <string name="cm_guide3">First choose your country and coin. When the coin fills the circle and you hold still, the photo is taken automatically.</string>
+    <string name="cm_guide4_title">4. Check the dimensions</string>
+    <string name="cm_guide4">Enter the thickness. If you have a caliper, enter one dimension: all other sizes are corrected to it. Tap holes to make them threaded, countersunk or blind.</string>
+</resources>

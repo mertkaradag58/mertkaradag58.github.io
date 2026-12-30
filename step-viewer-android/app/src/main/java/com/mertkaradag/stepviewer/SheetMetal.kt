@@ -164,7 +164,7 @@ object SheetMetal {
             setPadding(0, dp(6), 0, 0)
         })
         var dialog: androidx.appcompat.app.AlertDialog? = null
-        val chips = ChipGroup(context).apply { isSingleSelection = true }
+        val chips = ChipGroup(context).apply { isSingleSelection = true; isSelectionRequired = true }
         for (k in K_FACTORS) {
             chips.addView(Chip(context).apply {
                 text = fmt(k, 2)
@@ -221,7 +221,7 @@ object SheetMetal {
             .setTitle(R.string.sheet_title)
             .setView(ScrollView(context).apply { addView(root) })
             .setPositiveButton(R.string.sheet_save_dxf) { _, _ -> onSave() }
-            .setNeutralButton(R.string.menu_share) { _, _ -> onShare() }
+            .setNeutralButton(R.string.share_file) { _, _ -> onShare() }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }

@@ -167,6 +167,7 @@ class MarkupDialog(
         }
 
         dialog.setContentView(root)
+        dialog.fullBleed(Color.rgb(16, 18, 22))
         dialog.show()
     }
 

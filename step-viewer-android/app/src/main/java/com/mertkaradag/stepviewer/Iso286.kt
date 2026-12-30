@@ -140,8 +140,10 @@ object Iso286 {
             "m", "n" -> {
                 val ei = shaftFundamental(letter, grade, size)?.first ?: return null
                 val upper = when {
+                    // Standarttaki iki istisna: M6 (250-315 mm) -9 µm; N9 ve üstü 3 mm'nin üstünde 0
+                    letter == "m" && grade == 6 && size > 250.0 && size <= 315.0 -> -9.0
                     grade <= 8 -> -ei + delta
-                    letter == "n" -> 0.0
+                    letter == "n" && size > 3.0 -> 0.0
                     else -> -ei
                 }
                 Zone(canonical, upper - tol, upper, true)

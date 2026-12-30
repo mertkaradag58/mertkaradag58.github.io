@@ -13,12 +13,14 @@ using namespace stepviewer;
 
 static bool Check(const char* label, PhotoCadMode mode, const std::vector<double>& a,
                   const std::vector<double>& b, double param, int axis, const std::string& out,
-                  double expectVolume, const std::vector<double>& c = {}, int flags = 0) {
+                  double expectVolume, const std::vector<double>& c = {}, int flags = 0,
+                  const std::vector<double>& feats = {}) {
   Sketch sa, sb, sc;
   if (!c.empty()) DecodeSketch(c.data(), c.size(), sc);
   if (!DecodeSketch(a.data(), a.size(), sa)) { std::printf("%s: decode a failed\n", label); return false; }
   if (!b.empty() && !DecodeSketch(b.data(), b.size(), sb)) { std::printf("%s: decode b failed\n", label); return false; }
-  PhotoCadResult r = BuildPhotoSolid(mode, sa, sb, param, axis, out, label, sc, flags);
+  PhotoCadResult r = BuildPhotoSolid(mode, sa, sb, param, axis, out, label, sc, flags,
+                                     DecodeFeatures(feats.data(), feats.size()));
   if (!r.ok) { std::printf("%s: HATA %s\n", label, r.error.c_str()); return false; }
   STEPControl_Reader reader;
   if (reader.ReadFile(out.c_str()) != IFSelect_RetDone || reader.TransferRoots() == 0) {
@@ -82,6 +84,32 @@ int main(int argc, char** argv) {
   // Sağdan bakış + üst görünüş ters: hacim aynı kalmalı
   ok &= Check("uc_gorunus_ters", PhotoCadMode::TwoView, top3, front3, 0, 0, dir + "/uc2.step",
               (20 * 10 + 20 * 30) * 60.0, side3, kFlipTop | kSideRight);
+  // 7) Yaylı kontur + delik tipleri: 100x60 R8 plaka (saat yönünde, y yukarı), 15 mm.
+  //    Faturalı Ø9/Ø15x8, kör Ø10x9 (118° uç), havşa Ø5/Ø10x90°, boydan yarık 30x10, cep 24x16 R4 x 5
+  {
+    const double q = -std::tan(M_PI / 8);
+    std::vector<double> d = {6,
+        2, 8, 8, 0, 0, 92, 0, q, 100, -8, 0, 100, -52, q, 92, -60, 0, 8, -60, q, 0, -52, 0, 0, -8, q,
+        1, 15, -15, 4.5,
+        1, 15, -45, 5,
+        1, 85, -15, 2.5,
+        2, 4, 40, -10, 0, 60, -10, -1, 60, -20, 0, 40, -20, -1,
+        2, 8, 42, -37, 0, 58, -37, q, 62, -41, 0, 62, -49, q, 58, -53, 0, 42, -53, q, 38, -49, 0, 38, -41, q};
+    std::vector<double> ft = {0, 0, 0, 0, 90, 0, 0,   0, 15, 8, 0, 90, 0, 0,   9, 0, 0, 0, 90, 1, 0,
+                              0, 0, 0, 10, 90, 0, 6,  0, 0, 0, 0, 90, 0, 0,    5, 0, 0, 0, 90, 0, 0};
+    const double plateA = 6000 - (4 - M_PI) * 64;
+    double v = plateA * 15 - M_PI * 4.5 * 4.5 * 15 - M_PI * (7.5 * 7.5 - 4.5 * 4.5) * 8;
+    v -= M_PI * 25 * 9 + M_PI * 25 * (5 / std::tan(59 * M_PI / 180)) / 3;
+    v -= M_PI * 6.25 * 15 + (M_PI * 2.5 / 3 * (25 + 12.5 + 6.25) - M_PI * 6.25 * 2.5);
+    v -= (20 * 10 + M_PI * 25) * 15;
+    v -= (24 * 16 - (4 - M_PI) * 16) * 5;
+    ok &= Check("delik_tipleri", PhotoCadMode::Extrude, d, {}, 15, 0, dir + "/delikler.step", v, {}, 0, ft);
+    Sketch s;
+    DecodeSketch(d.data(), d.size(), s);
+    const bool dx = WriteSketchDxf(s, DecodeFeatures(ft.data(), ft.size()), dir + "/delikler.dxf");
+    std::printf("dxf yazildi: %d\n", dx);
+    ok &= dx;
+  }
   std::printf(ok ? "TUMU TAMAM\n" : "BASARISIZ\n");
   return ok ? 0 : 1;
 }

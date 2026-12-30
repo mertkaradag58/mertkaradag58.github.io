@@ -57,10 +57,14 @@ class Billing(
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     queryProduct()
                     queryPurchases()
-                } else if (pendingBuy != null) {
+                } else if (client.connectionState == BillingClient.ConnectionState.CONNECTING) {
+                    // Açılıştaki bağlantı sürerken ikinci istek geri çevrilir: ilk bağlantının
+                    // sonucu beklenir, bekleyen satın alma ve geri yükleme orada yapılır
+                } else {
                     ui {
+                        if (pendingBuy != null || manualRestore) onMessage(R.string.billing_unavailable)
                         pendingBuy = null
-                        onMessage(R.string.billing_unavailable)
+                        manualRestore = false
                     }
                 }
             }

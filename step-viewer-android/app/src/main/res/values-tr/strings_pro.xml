@@ -18,4 +18,17 @@
     <string name="billing_restored">Satın alımın geri yüklendi: Cepte CAD Pro aktif.</string>
     <string name="billing_nothing_to_restore">Bu Google hesabında Pro satın alımı bulunamadı.</string>
     <string name="billing_pending">Ödemen bekleniyor. Onaylanınca Pro kendiliğinden açılacak.</string>
+    <!-- Ana ekrandaki Pro kartı -->
+    <string name="home_pro_buy">Pro satın al</string>
+    <string name="home_pro_trial">Her aracı önce 2 kez ücretsiz deneyebilirsin.</string>
+    <string-array name="home_pro_items">
+        <item>Teknik resim (PDF/DXF)</item>
+        <item>Fotoğraftan katı model</item>
+        <item>Sac açınımı</item>
+        <item>Kalite kontrol raporu</item>
+        <item>Maliyet hesabı</item>
+        <item>STL/OBJ/GLB aktarma</item>
+        <item>Parça listesi (CSV)</item>
+        <item>Reklamsız kullanım</item>
+    </string-array>
 </resources>

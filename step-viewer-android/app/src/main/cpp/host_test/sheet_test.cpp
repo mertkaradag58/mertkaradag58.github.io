@@ -11,6 +11,7 @@
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepPrimAPI_MakeBox.hxx>
+#include <BRepPrimAPI_MakeCone.hxx>
 #include <BRepPrimAPI_MakeSphere.hxx>
 #include <gp_Pln.hxx>
 #include <BRepPrimAPI_MakeCylinder.hxx>
@@ -89,6 +90,73 @@ static TopoDS_Shape Housing() {
     const double a = M_PI / 4 + i * M_PI / 2;
     s = BRepAlgoAPI_Cut(s, cylY(350 + 175 * std::cos(a), -1, 280 + 175 * std::sin(a), 5.1, 21)).Shape();
   }
+  return s;
+}
+
+static TopoDS_Shape CylOf(double x, double y, double z, const gp_Dir& d, double r, double h) {
+  return BRepPrimAPI_MakeCylinder(gp_Ax2(gp_Pnt(x, y, z), d), r, h).Shape();
+}
+static TopoDS_Shape BoxOf(double x, double y, double z, double a, double b, double c) {
+  return BRepPrimAPI_MakeBox(gp_Pnt(x, y, z), a, b, c).Shape();
+}
+
+// Göbekli flanş: 6 delik bölüm dairesinde, konik havşa, pah
+static TopoDS_Shape Flange() {
+  TopoDS_Shape s = CylOf(0, 0, 0, gp::DY(), 60, 14);
+  s = BRepAlgoAPI_Fuse(s, CylOf(0, 14, 0, gp::DY(), 30, 22)).Shape();
+  s = BRepAlgoAPI_Fuse(s, BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(0, 36, 0), gp::DY()), 30, 28, 2).Shape()).Shape();
+  s = BRepAlgoAPI_Cut(s, CylOf(0, -1, 0, gp::DY(), 17.5, 50)).Shape();
+  s = BRepAlgoAPI_Cut(s, CylOf(0, -1, 0, gp::DY(), 23.5, 11)).Shape();
+  for (int i = 0; i < 6; ++i) {
+    const double a = i * M_PI / 3, x = 45 * std::cos(a), z = 45 * std::sin(a);
+    s = BRepAlgoAPI_Cut(s, CylOf(x, -1, z, gp::DY(), 4.5, 20)).Shape();
+    s = BRepAlgoAPI_Cut(s, BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(x, 9.5, z), gp::DY()), 4.5, 9, 4.5).Shape()).Shape();
+  }
+  return s;
+}
+
+// Kademeli mil: pahlar, segman kanalı, kama yuvası, diş deliği
+static TopoDS_Shape Shaft2() {
+  TopoDS_Shape s = BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(0, 0, 0), gp::DX()), 11.5, 12.5, 1).Shape();
+  s = BRepAlgoAPI_Fuse(s, CylOf(1, 0, 0, gp::DX(), 12.5, 39)).Shape();
+  s = BRepAlgoAPI_Fuse(s, CylOf(40, 0, 0, gp::DX(), 17.5, 60)).Shape();
+  s = BRepAlgoAPI_Fuse(s, CylOf(100, 0, 0, gp::DX(), 12.5, 34)).Shape();
+  s = BRepAlgoAPI_Fuse(s, BRepPrimAPI_MakeCone(gp_Ax2(gp_Pnt(134, 0, 0), gp::DX()), 12.5, 11.5, 1).Shape()).Shape();
+  TopoDS_Shape ring = BRepAlgoAPI_Cut(CylOf(129, 0, 0, gp::DX(), 20, 1.3), CylOf(128, 0, 0, gp::DX(), 11.95, 4)).Shape();
+  s = BRepAlgoAPI_Cut(s, ring).Shape();
+  TopoDS_Shape key = BoxOf(57, -5, 12.5, 26, 10, 10);
+  key = BRepAlgoAPI_Fuse(key, CylOf(57, 0, 12.5, gp::DZ(), 5, 10)).Shape();
+  key = BRepAlgoAPI_Fuse(key, CylOf(83, 0, 12.5, gp::DZ(), 5, 10)).Shape();
+  s = BRepAlgoAPI_Cut(s, key).Shape();
+  s = BRepAlgoAPI_Cut(s, CylOf(-1, 0, 0, gp::DX(), 3.4, 21)).Shape();
+  return s;
+}
+
+// L braket: yarık, eğik kenar, dişli ve geçiş delikleri
+static TopoDS_Shape Bracket() {
+  TopoDS_Shape s = BoxOf(0, 0, 0, 90, 60, 10);
+  s = BRepAlgoAPI_Fuse(s, BoxOf(0, 50, 0, 90, 10, 55)).Shape();
+  TopoDS_Shape w = BoxOf(0, 49, 0, 40, 12, 40);
+  gp_Trsf r;
+  r.SetRotation(gp_Ax1(gp_Pnt(65, 55, 55), gp::DY()), 0.6);
+  w = BRepBuilderAPI_Transform(BoxOf(65, 40, 55, 60, 30, 40), r, true).Shape();
+  s = BRepAlgoAPI_Cut(s, w).Shape();
+  TopoDS_Shape slot = BRepAlgoAPI_Fuse(BoxOf(25, 20, -1, 40, 9, 20), CylOf(25, 24.5, -1, gp::DZ(), 4.5, 20)).Shape();
+  slot = BRepAlgoAPI_Fuse(slot, CylOf(65, 24.5, -1, gp::DZ(), 4.5, 20)).Shape();
+  s = BRepAlgoAPI_Cut(s, slot).Shape();
+  for (double x : {15.0, 45.0}) s = BRepAlgoAPI_Cut(s, CylOf(x, 48, 38, gp::DY(), 3.4, 20)).Shape();
+  s = BRepAlgoAPI_Cut(s, CylOf(75, 8, -1, gp::DZ(), 5.5, 20)).Shape();
+  return s;
+}
+
+// Çok delikli levha (delik tablosu)
+static TopoDS_Shape HolePlate() {
+  TopoDS_Shape s = BoxOf(0, 0, 0, 240, 160, 12);
+  const double p[][3] = {{15, 15, 4.5}, {225, 15, 4.5}, {15, 145, 4.5}, {225, 145, 4.5}, {40, 40, 3.4}, {62, 51, 3.4},
+                         {84, 47, 3.4}, {130, 30, 6}, {155, 66, 6}, {170, 110, 6}, {100, 120, 10}, {60, 118, 2.5},
+                         {72, 101, 2.5}, {190, 45, 2.5}, {205, 88, 5.1}, {33, 84, 5.1}};
+  for (const auto& h : p) s = BRepAlgoAPI_Cut(s, CylOf(h[0], h[1], -1, gp::DZ(), h[2], 20)).Shape();
+  s = BRepAlgoAPI_Cut(s, BoxOf(105, 70, 7, 40, 25, 10)).Shape();
   return s;
 }
 
@@ -183,7 +251,8 @@ static void Texts(DrawingSheetRequest& req, const std::string& title) {
       {"notes", "Ölçüler mm'dir.|Belirtilmeyen toleranslar ISO 2768-mK.|Keskin kenarları 0,5×45° kırınız.|Çapaklar alınacaktır."},
       {"tolclass", "m"}, {"W_depth", "derinlik"}, {"W_cbore", "havşa"}, {"W_csink", "konik havşa"},
       {"B_pos", "Poz"}, {"B_qty", "Adet"}, {"B_name", "Parça adı"}, {"B_mat", "Malzeme"}, {"B_size", "Ham ölçü"},
-      {"B_mass", "Kütle kg"}, {"L_bomtitle", "PARÇA LİSTESİ"},
+      {"B_mass", "Kütle kg"}, {"L_revdesc", "Açıklama"}, {"revdesc", "İlk yayın"}, {"W_hole", "Delik"},
+      {"W_slot", "kanal"}, {"W_groove", "kanal"}, {"L_holetable", "DELİK TABLOSU"}, {"L_bomtitle", "PARÇA LİSTESİ"},
   };
   for (auto& p : kv) req.text[p[0]] = p[1];
   req.text["title"] = title;
@@ -197,6 +266,10 @@ int main(int argc, char** argv) {
     WriteStep(dir + "/plate.step", {{"Taban plakası", plate}}, {}, "");
     WriteStep(dir + "/shaft.step", {{"Kademeli mil", shaft}}, {}, "");
     WriteStep(dir + "/housing.step", {{"FS-P0005", Housing()}}, {}, "");
+    WriteStep(dir + "/flange.step", {{"Flanş", Flange()}}, {}, "");
+    WriteStep(dir + "/shaft2.step", {{"Çıkış mili", Shaft2()}}, {}, "");
+    WriteStep(dir + "/bracket.step", {{"Braket", Bracket()}}, {}, "");
+    WriteStep(dir + "/holes.step", {{"Delikli levha", HolePlate()}}, {}, "");
     gp_Trsf t1, t2, t3, t4;
     t2.SetTranslation(gp_Vec(-5, 20, 15));
     gp_Trsf r;
@@ -256,6 +329,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[a], "--third")) req.firstAngle = false;
     else if (!std::strcmp(argv[a], "--bomrows") && a + 1 < argc) bomRows = std::atoi(argv[++a]);
     else if (!std::strcmp(argv[a], "--nodims")) req.dims = false;
+    else if (!std::strcmp(argv[a], "--gdt")) req.text["gdt"] = "1";
+    else if (!std::strcmp(argv[a], "--threads") && a + 1 < argc) req.text["threadhint"] = argv[++a];
   }
   Texts(req, part >= 0 ? "Parça " + std::to_string(part) : "Montaj");
   for (int p = 0; p < mesh.partCount(); ++p) {

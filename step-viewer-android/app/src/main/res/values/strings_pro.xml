@@ -18,4 +18,17 @@
     <string name="billing_restored">Your purchase was restored: Cepte CAD Pro is active.</string>
     <string name="billing_nothing_to_restore">No Pro purchase was found for this Google account.</string>
     <string name="billing_pending">Your payment is pending. Pro will unlock once it is confirmed.</string>
+    <!-- Ana ekrandaki Pro kartı -->
+    <string name="home_pro_buy">Buy Pro</string>
+    <string name="home_pro_trial">Try each tool twice for free first.</string>
+    <string-array name="home_pro_items">
+        <item>Technical drawing (PDF/DXF)</item>
+        <item>Solid model from photo</item>
+        <item>Sheet metal unfold</item>
+        <item>Quality control report</item>
+        <item>Cost calculation</item>
+        <item>STL/OBJ/GLB export</item>
+        <item>Parts list (CSV)</item>
+        <item>No ads</item>
+    </string-array>
 </resources>

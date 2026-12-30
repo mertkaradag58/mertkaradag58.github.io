@@ -23,10 +23,32 @@ class DrawingSheet(
     val sectionShown: Boolean,
     val orientationUsed: Int,
     val scaleText: String,
+    val dims: List<Dim> = emptyList(),
 ) {
+    /** Dokunulabilir ölçü: [key] ile tolerans eklenir ("tol:key"), kutu kâğıt mm'sinde. */
+    class Dim(val key: String, val text: String, val l: Float, val t: Float, val r: Float, val b: Float)
+
+    /** Kâğıttaki noktaya en yakın ölçü ([slack] mm içinde) ya da null. */
+    fun dimAt(x: Float, y: Float, slack: Float): Dim? {
+        var best: Dim? = null
+        var bd = slack
+        for (d in dims) {
+            val dx = maxOf(d.l - x, 0f, x - d.r)
+            val dy = maxOf(d.t - y, 0f, y - d.b)
+            val q = kotlin.math.hypot(dx, dy)
+            if (q < bd || (q == 0f && best == null)) {
+                bd = q
+                best = d
+            }
+        }
+        return best
+    }
+
     val paperName: String get() = PAPERS.getOrElse(paper) { "A4" }
 
     companion object {
+        private const val TEXT_K = 20f
+
         val PAPERS = arrayOf("A4", "A3", "A2", "A1", "A0")
 
         const val OP_POLYLINE = 1
@@ -62,9 +84,15 @@ class DrawingSheet(
             val strings = String(r[1] as ByteArray, Charsets.UTF_8).split('\u0001')
             val info = r[2] as DoubleArray
             val scaleText = String(r[3] as ByteArray, Charsets.UTF_8)
+            val rects = r[5] as FloatArray
+            val dims = String(r[4] as ByteArray, Charsets.UTF_8).split('\n').mapIndexedNotNull { i, line ->
+                val tab = line.indexOf('\t')
+                if (tab <= 0 || rects.size < 4 * i + 4) null
+                else Dim(line.substring(0, tab), line.substring(tab + 1), rects[4 * i], rects[4 * i + 1], rects[4 * i + 2], rects[4 * i + 3])
+            }
             return DrawingSheet(
                 ops, strings, info[0].toFloat(), info[1].toFloat(), info[2].toInt(), info[3],
-                info[4] > 0.5, info[5].toInt(), scaleText,
+                info[4] > 0.5, info[5].toInt(), scaleText, dims,
             )
         }
 
@@ -145,7 +173,7 @@ class DrawingSheet(
             }
         }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.FILL }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+        val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG or Paint.LINEAR_TEXT_FLAG).apply {
             color = Color.BLACK
             typeface = Typeface.SANS_SERIF
         }
@@ -163,9 +191,12 @@ class DrawingSheet(
     private fun drawText(c: Canvas, t: TextItem) {
         val p = if (t.bold) Paints.bold else Paints.text
         // ISO yazı yüksekliği = büyük harf yüksekliği; Paint.textSize ≈ em
-        p.textSize = t.h / 0.72f
+        // Kâğıt birimi mm olduğu için yazı çok küçük kalır ve Android harf aralıklarını yuvarlar.
+        // Bu yüzden yazı K kat büyük ölçülür, tuval aynı oranda küçültülür.
+        val k = TEXT_K
+        p.textSize = t.h / 0.72f * k
         p.textScaleX = 1f
-        val w = p.measureText(t.text)
+        val w = p.measureText(t.text) / k
         if (t.maxW > 0f && w > t.maxW) p.textScaleX = t.maxW / w
         p.textAlign = when (t.ha) {
             1 -> Paint.Align.CENTER
@@ -177,14 +208,12 @@ class DrawingSheet(
             2 -> t.h
             else -> 0f
         }
-        if (t.angle != 0f) {
-            c.save()
-            c.rotate(-t.angle, t.x, t.y)
-            c.drawText(t.text, t.x, t.y + dy, p)
-            c.restore()
-        } else {
-            c.drawText(t.text, t.x, t.y + dy, p)
-        }
+        c.save()
+        c.translate(t.x, t.y)
+        if (t.angle != 0f) c.rotate(-t.angle)
+        c.scale(1f / k, 1f / k)
+        c.drawText(t.text, 0f, dy * k, p)
+        c.restore()
         p.textScaleX = 1f
     }
 }

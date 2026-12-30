@@ -38,6 +38,7 @@ class InspectionSheet(
 
     private lateinit var list: LinearLayout
     private lateinit var summary: TextView
+    private lateinit var clear: MaterialButton
 
     fun show() {
         val dialog = BottomSheetDialog(context)
@@ -68,7 +69,7 @@ class InspectionSheet(
         header.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             setIconResource(R.drawable.ic_share)
             iconPadding = 0
-            contentDescription = context.getString(R.string.menu_share)
+            contentDescription = context.getString(R.string.share_file)
             setOnClickListener {
                 report.save()
                 dialog.dismiss()
@@ -128,9 +129,8 @@ class InspectionSheet(
             gravity = Gravity.END
             setPadding(0, dp(8), 0, 0)
         }
-        bottom.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+        clear = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = context.getString(R.string.qc_clear)
-            isEnabled = report.items.isNotEmpty()
             setOnClickListener {
                 MaterialAlertDialogBuilder(context)
                     .setMessage(R.string.qc_clear_confirm)
@@ -142,7 +142,8 @@ class InspectionSheet(
                     .setNegativeButton(R.string.cancel, null)
                     .show()
             }
-        })
+        }
+        bottom.addView(clear)
         bottom.addView(MaterialButton(context).apply {
             text = context.getString(R.string.qc_add_manual)
             setOnClickListener {
@@ -158,6 +159,7 @@ class InspectionSheet(
 
         rebuild()
         dialog.setContentView(root)
+        dialog.fitKeyboard(root)
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
         dialog.setOnDismissListener { report.save() }
@@ -175,6 +177,7 @@ class InspectionSheet(
 
     private fun rebuild() {
         list.removeAllViews()
+        clear.isEnabled = report.items.isNotEmpty()
         val secondary = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF666666.toInt())
         val divider = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutlineVariant, 0x22000000)
         for ((idx, item) in report.items.withIndex()) {
