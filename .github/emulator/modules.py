@@ -21,6 +21,7 @@ shot("m_araclar")
 type_in(0, "gecme")
 time.sleep(1)
 shot("m_arama_klavye")
+print("arama kutulari", [(t, c.split(".")[-1], b) for t, _, c, b in nodes()][:40], flush=True)
 back(2)
 if not find("Atölye"):
     tap("Araçlar", 2, 1.5)
@@ -47,7 +48,6 @@ if tool("Not ekle", 1.5):
         type_in(0, "Deneme")
     tap("Kaydet", 1, 1) or tap("Tamam", 1, 1)
     shot("m_not_sonra")
-    back()
 if tool("Patlat", 2):
     sh("input swipe 200 1900 700 1900 300")
     time.sleep(1.5)
