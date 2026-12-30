@@ -21,6 +21,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.Space
 import android.widget.TextView
 import androidx.core.widget.NestedScrollView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -276,9 +277,10 @@ class ToolsSheet(
                 setMargins(dp(4), dp(4), dp(4), dp(4))
             })
         }
-        // Son satırı boşlukla doldur (kutucuklar eşit genişlikte kalsın)
+        // Son satırı boşlukla doldur (kutucuklar eşit genişlikte kalsın). Boşluk da satır boyunda olmalı:
+        // sabit boylu olursa satırın yüksekliği ondan alınır ve kutucuklar görünmez.
         val rest = (cols - list.size % cols) % cols
-        repeat(rest) { row?.addView(View(context), LinearLayout.LayoutParams(0, 1, 1f).apply { setMargins(dp(4), 0, dp(4), 0) }) }
+        repeat(rest) { row?.addView(Space(context), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }) }
         return grid
     }
 

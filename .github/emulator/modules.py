@@ -48,7 +48,7 @@ if tool("Not ekle", 1.5):
         type_in(0, "Deneme")
     tap("Kaydet", 1, 1) or tap("Tamam", 1, 1)
     shot("m_not_sonra")
-if tool("Patlat", 2):
+if tap("Patlatılmış görünüm", 2, 2):
     sh("input swipe 200 1900 700 1900 300")
     time.sleep(1.5)
     shot("m_patlat_acik")

@@ -368,7 +368,7 @@ class MeasureView(context: Context) : View(context) {
             } else segDist(q[0], q[1], o.xs[i], o.ys[i], o.xs[j], o.ys[j])
             if (dist < bd) { bd = dist; best = i }
         }
-        if (best >= 0) listener?.onDimension("E:${md.shapes[0].src}:$best")
+        if (best >= 0) listener?.onDimension("E:${md.shapes[0].src}:${o.edges?.getOrNull(best) ?: best}")
     }
 
     private fun segDist(x: Double, y: Double, x0: Double, y0: Double, x1: Double, y1: Double): Double {

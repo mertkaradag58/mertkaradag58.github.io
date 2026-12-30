@@ -434,7 +434,10 @@ double TraceGap(const FusedView& f, const ViewPhoto& p, bool old) {
     const std::vector<double>& r = p.loops[(size_t)l.src].pts;
     const double sg = f.toPixel[0] * f.toPixel[4] - f.toPixel[1] * f.toPixel[3] > 0 ? 1 : -1;
     std::vector<double> c = t;
-    if (!l.circle) {  // yayları aç
+    if (!l.circle && !old && i < f.trace.size() && !f.trace[i].empty()) {  // x, y, kenar
+      c.clear();
+      for (size_t q = 0; q + 2 < t.size(); q += 3) c.push_back(t[q]), c.push_back(t[q + 1]);
+    } else if (!l.circle) {  // yayları aç
       c.clear();
       const size_t n = t.size() / 2;
       for (size_t q = 0; q < n; ++q) {
@@ -914,7 +917,9 @@ int main(int argc, char** argv) {
           }
           for (size_t i = 0; i < f.view[v].trace.size(); ++i) {
             std::fprintf(o, "%s %d", f.view[v].loops[i].circle ? "C" : "T", v);
-            for (double q : f.view[v].trace[i]) std::fprintf(o, " %.1f", q);
+            const std::vector<double>& tr = f.view[v].trace[i];
+            for (size_t q = 0; q < tr.size(); ++q)
+              if (f.view[v].loops[i].circle || q % 3 < 2) std::fprintf(o, " %.1f", tr[q]);
             std::fprintf(o, "\n");
           }
         }

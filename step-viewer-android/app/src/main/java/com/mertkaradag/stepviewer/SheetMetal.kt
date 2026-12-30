@@ -221,7 +221,7 @@ object SheetMetal {
             .setTitle(R.string.sheet_title)
             .setView(ScrollView(context).apply { addView(root) })
             .setPositiveButton(R.string.sheet_save_dxf) { _, _ -> onSave() }
-            .setNeutralButton(R.string.menu_share) { _, _ -> onShare() }
+            .setNeutralButton(R.string.share_file) { _, _ -> onShare() }
             .setNegativeButton(R.string.cancel, null)
             .show()
     }

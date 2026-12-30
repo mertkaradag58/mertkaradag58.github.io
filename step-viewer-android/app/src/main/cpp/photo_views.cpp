@@ -1791,40 +1791,89 @@ std::vector<double> TraceOf(const State& s, const EdgeFn& fn, const FitLoop& l, 
     area += l.v[3 * i] * l.v[3 * j + 1] - l.v[3 * j] * l.v[3 * i + 1];
   }
   const double sg = (area > 0 ? 1 : -1) * (hole ? -1 : 1);
-  struct Line {
-    double nx, ny, c, k;
-    bool straight;
+  // Kenar boyunca yükseklik değişebilir (önde alçak taban, arkada yüksek duvar): her basamak kendi
+  // yüksekliğinde çizilir, aradaki dik ayrıt fotoğraftaki gibi eğik görünür
+  struct Pt {
+    double x, y;
+    size_t e;
   };
-  std::vector<Line> E(n);
+  std::vector<Pt> P;
+  auto add = [&](double x, double y, size_t e) {
+    if (P.empty() || std::hypot(P.back().x - x, P.back().y - y) > 0.02) P.push_back({x, y, e});
+    else P.back().e = e;
+  };
   for (size_t i = 0; i < n; ++i) {
     const size_t j = (i + 1) % n;
-    const double ax = l.v[3 * i], ay = l.v[3 * i + 1], bx = l.v[3 * j], by = l.v[3 * j + 1], len = std::max(1e-9, std::hypot(bx - ax, by - ay));
-    double nx = sg * (by - ay) / len, ny = -sg * (bx - ax) / len, cx, cy, r;
+    const double ax = l.v[3 * i], ay = l.v[3 * i + 1], bx = l.v[3 * j], by = l.v[3 * j + 1], len = std::hypot(bx - ax, by - ay);
+    if (len < 1e-6) continue;
+    double cx, cy, r;
     const bool arc = ArcOf(ax, ay, bx, by, l.v[3 * i + 2], cx, cy, r);
-    std::vector<double> k;
-    const double th = 4 * std::atan(l.v[3 * i + 2]);
-    for (int q = 1; q <= 5; ++q) {
-      const double t = q / 6.0;
-      double x = ax + t * (bx - ax), y = ay + t * (by - ay), mx = nx, my = ny;
-      if (arc) {
-        const double a = std::atan2(ay - cy, ax - cx) + th * t, w = (l.v[3 * i + 2] > 0 ? 1 : -1) * sg;
-        x = cx + r * std::cos(a), y = cy + r * std::sin(a), mx = w * std::cos(a), my = w * std::sin(a);
+    const double th = 4 * std::atan(l.v[3 * i + 2]), a0 = arc ? std::atan2(ay - cy, ax - cx) : 0, w = (l.v[3 * i + 2] > 0 ? 1 : -1) * sg;
+    auto at = [&](double t, double& x, double& y, double& k, bool height) {
+      double nx = sg * (by - ay) / len, ny = -sg * (bx - ax) / len;
+      x = ax + t * (bx - ax), y = ay + t * (by - ay);
+      if (arc) x = cx + r * std::cos(a0 + th * t), y = cy + r * std::sin(a0 + th * t), nx = w * std::cos(a0 + th * t), ny = w * std::sin(a0 + th * t);
+      if (height) k = scale(x, y, nx, ny, false);
+    };
+    const int m = (int)Clamp(arc ? 16 * std::fabs(th) + 6 : len / 2, 7, 48);
+    std::vector<double> k((size_t)m), f((size_t)m);
+    double x, y, z;
+    for (int q = 0; q < m; ++q) at((q + 0.5) / m, x, y, k[(size_t)q], true);
+    for (int q = 0; q < m; ++q) {  // tek kalan sıçramalar atılır
+      double u[3] = {k[(size_t)std::max(0, q - 1)], k[(size_t)q], k[(size_t)std::min(m - 1, q + 1)]};
+      std::sort(u, u + 3);
+      f[(size_t)q] = u[1];
+    }
+    f[0] = f[1], f[(size_t)m - 1] = f[(size_t)m - 2];
+    at(0, x, y, z, false), add(x * f[0], y * f[0], i);
+    for (int q = 0; q < m; ++q) {
+      const double kq = f[(size_t)q];
+      at((q + 0.5) / m, x, y, z, false), add(x * kq, y * kq, i);
+      if (q + 1 == m || std::fabs(f[(size_t)q + 1] - kq) * std::hypot(x, y) < 0.25) continue;
+      double lo = (q + 0.5) / m, hi = (q + 1.5) / m;
+      for (int it = 0; it < 6; ++it) {
+        const double t = 0.5 * (lo + hi);
+        at(t, x, y, z, true);
+        (std::fabs(z - kq) < std::fabs(z - f[(size_t)q + 1]) ? lo : hi) = t;
       }
-      k.push_back(scale(x, y, mx, my, false));
+      at(0.5 * (lo + hi), x, y, z, false), add(x * kq, y * kq, i), add(x * f[(size_t)q + 1], y * f[(size_t)q + 1], i);
     }
-    std::nth_element(k.begin(), k.begin() + 2, k.end());
-    E[i] = {nx, ny, (nx * ax + ny * ay) * k[2], k[2], !arc};
+    at(1, x, y, z, false), add(x * f[(size_t)m - 1], y * f[(size_t)m - 1], i);
   }
-  for (size_t i = 0; i < n; ++i) {
-    const Line &a = E[(i + n - 1) % n], &b = E[i];
-    const double k = 0.5 * (a.k + b.k), x0 = l.v[3 * i] * k, y0 = l.v[3 * i + 1] * k, det = a.nx * b.ny - a.ny * b.nx;
-    double x = x0, y = y0;
-    if (a.straight && b.straight && std::fabs(det) > 0.1) {
-      x = (a.c * b.ny - b.c * a.ny) / det, y = (a.nx * b.c - b.nx * a.c) / det;
-      if (std::hypot(x - x0, y - y0) > 0.2 * span + 2) x = x0, y = y0;
+  while (P.size() > 3 && std::hypot(P.back().x - P[0].x, P.back().y - P[0].y) < 0.02) P.pop_back();
+  // İç köşede iki basamağın çizgisi çaprazlanır: arkada kalan küçük ilmek kesilir
+  double all = 0;
+  for (size_t i = 0; i < P.size(); ++i) all += std::hypot(P[(i + 1) % P.size()].x - P[i].x, P[(i + 1) % P.size()].y - P[i].y);
+  for (bool cut = true; cut && P.size() > 4;) {
+    cut = false;
+    const size_t m = P.size();
+    for (size_t i = 0; i < m && !cut; ++i) {
+      double way = 0;
+      for (size_t g = 1; g + 1 < m && !cut; ++g) {
+        const Pt a = P[i], b = P[(i + 1) % m], c = P[(i + g) % m], e = P[(i + g + 1) % m];
+        if (g > 1) way += std::hypot(c.x - P[(i + g - 1) % m].x, c.y - P[(i + g - 1) % m].y);
+        if (way > 0.2 * all) break;
+        if (g < 2) continue;
+        const double rx = b.x - a.x, ry = b.y - a.y, qx = e.x - c.x, qy = e.y - c.y, det = rx * qy - ry * qx;
+        if (std::fabs(det) < 1e-9) continue;
+        const double t = ((c.x - a.x) * qy - (c.y - a.y) * qx) / det, u = ((c.x - a.x) * ry - (c.y - a.y) * rx) / det;
+        if (t < 0 || t > 1 || u < 0 || u > 1) continue;
+        const Pt x{a.x + t * rx, a.y + t * ry, c.e};
+        std::vector<Pt> Q{x};
+        for (size_t z = i + g + 1; z <= i + m; ++z) Q.push_back(P[z % m]);
+        P = std::move(Q);
+        cut = true;
+      }
     }
-    pixel(x, y, o);
   }
+  // Aynı doğrudaki ara noktalar atılır (kenarı değişmeyenler)
+  for (size_t i = 1; i + 1 < P.size();) {
+    const Pt &a = P[i - 1], &q = P[i], &b = P[i + 1];
+    const double dx = b.x - a.x, dy = b.y - a.y, d = std::hypot(dx, dy);
+    if (a.e == q.e && d > 1e-9 && std::fabs((q.x - a.x) * dy - (q.y - a.y) * dx) / d < 0.02) P.erase(P.begin() + (long)i);
+    else ++i;
+  }
+  for (const Pt& q : P) pixel(q.x, q.y, o), o.push_back((double)q.e);
   return o;
 }
 
@@ -2367,6 +2416,7 @@ FuseResult FuseOnce(const ViewPhoto input[3], const FuseOptions& opt, const doub
   // Delikler ve yüzeydeki daireler
   std::vector<FitLoop> shape[3];
   std::vector<std::vector<double>> trace[3];
+  std::vector<size_t> traced[3];  // iz çıkarılırkenki köşe sayısı
   for (int v = 0; v < 3; ++v) {
     State& s = st[v];
     if (!s.on) continue;
@@ -2414,7 +2464,7 @@ FuseResult FuseOnce(const ViewPhoto input[3], const FuseOptions& opt, const doub
       for (size_t i = 1; i < shape[v].size(); ++i)
         if (shape[v][i].circle && !shape[v][i].inner) shape[v][i].r = eq[i];
     if (opt.tidy) SnapEdges(shape[v]);
-    for (size_t i = 0; i < shape[v].size(); ++i) trace[v].push_back(TraceOf(s, fn, shape[v][i], i > 0, size[kAxis[v][2]]));
+    for (size_t i = 0; i < shape[v].size(); ++i) trace[v].push_back(TraceOf(s, fn, shape[v][i], i > 0, size[kAxis[v][2]])), traced[v].push_back(shape[v][i].v.size());
   }
   res.inconsistency = Inconsistency(st[0].mask, st[1].mask, st[2].on ? st[2].mask : full);
 
@@ -2493,8 +2543,8 @@ FuseResult FuseOnce(const ViewPhoto input[3], const FuseOptions& opt, const doub
     f.loops = std::move(loops[v]);
     f.trace = std::move(trace[v]);
     f.trace.resize(f.loops.size());
-    for (size_t i = 0; i < f.loops.size(); ++i)
-      if (!f.loops[i].circle && 3 * f.trace[i].size() != 2 * f.loops[i].v.size()) f.trace[i].clear();
+    for (size_t i = 0; i < f.loops.size(); ++i)  // köşe sayısı değiştiyse kenar numaraları tutmaz
+      if (!f.loops[i].circle && (i >= traced[v].size() || traced[v][i] != f.loops[i].v.size())) f.trace[i].clear();
     f.boss.assign(f.loops.size(), false);
     f.rot = st[v].rot;
     f.back = st[v].back;

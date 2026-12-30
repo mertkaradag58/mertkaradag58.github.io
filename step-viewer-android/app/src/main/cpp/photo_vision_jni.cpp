@@ -409,6 +409,7 @@ Java_com_mertkaradag_stepviewer_photocad_VisionNative_fuse(JNIEnv* env, jobject 
       }
       const bool seen = i < v.trace.size() && !v.trace[i].empty();
       d.push_back(seen);
+      if (seen && !l.circle) d.push_back((double)(v.trace[i].size() / 3));
       if (seen) d.insert(d.end(), v.trace[i].begin(), v.trace[i].end());
     }
   }

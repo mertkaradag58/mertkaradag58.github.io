@@ -114,8 +114,6 @@ class MultiMeasure(val project: PhotoCadProject) {
             val w = if (turned && v == 0) size[1] else size[axis(v, 0)]
             val h = size[axis(v, 1)]
             val list = ArrayList<FitShape>()
-            // Karşı yüz çekildiyse eşlem aynalıdır: yaylar ters döner
-            val turn = if (px[1] * px[3] - px[0] * px[4] < 0) -1.0 else 1.0
             repeat(n) {
                 val src = next().toInt(); val inner = next() > 0.5; val boss = next() > 0.5
                 val s = if (next() > 0.5) {
@@ -128,10 +126,10 @@ class MultiMeasure(val project: PhotoCadProject) {
                     FitShape(src, inner, false, xs = xs, ys = ys, bs = bs)
                 }
                 if (next() > 0.5) s.image = if (s.circle) FitShape(src, inner, true, next(), next(), next()) else {
-                    val m = s.xs.size
-                    val x = DoubleArray(m); val y = DoubleArray(m)
-                    for (i in 0 until m) { x[i] = next(); y[i] = next() }
-                    FitShape(src, inner, false, xs = x, ys = y, bs = DoubleArray(m) { s.bs[it] * turn })
+                    val m = next().toInt()
+                    val x = DoubleArray(m); val y = DoubleArray(m); val e = IntArray(m)
+                    for (i in 0 until m) { x[i] = next(); y[i] = next(); e[i] = next().toInt() }
+                    FitShape(src, inner, false, xs = x, ys = y, bs = DoubleArray(m)).also { it.edges = e }
                 }
                 if (!boss) list.add(s)
             }
@@ -237,6 +235,7 @@ class MultiMeasure(val project: PhotoCadProject) {
             put("skipped", flags(skipped)); put("approved", flags(approved))
             put("edits", JSONArray().apply { edits.forEach { put(arr(it)) } })
             put("choices", JSONArray().apply { choices.forEach { put(arr(it)) } })
+            put("tilts", arr(tilts))
         }
         val tmp = File(project.dir, "multi.json.tmp")
         tmp.writeText(o.toString())
@@ -260,6 +259,7 @@ class MultiMeasure(val project: PhotoCadProject) {
                     val a = o.optJSONArray(k) ?: return
                     for (i in 0 until a.length()) a.getJSONArray(i).let { q -> if (q.length() == n) to.add(DoubleArray(n) { q.getDouble(it) }) }
                 }
+                o.optJSONArray("tilts")?.let { a -> if (a.length() == tilts.size) for (i in tilts.indices) tilts[i] = a.optDouble(i, 0.0) }
                 list("edits", 4, edits); list("choices", 5, choices)
             } catch (_: Exception) {
             }

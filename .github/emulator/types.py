@@ -131,8 +131,18 @@ if find("Araçlar"):
         tap("Tamam", 1, 10)
         shot("k1_3b_resim2")
 open_multi("k1")
-time.sleep(5)
+find("Katı model", 40)
+time.sleep(2)
 shot("k1_yeniden")
+tap("Önden", 2, 2)
+# Tabanın dış kenarına dokununca kenar ölçüsü açılmalı
+cx, cy, b = center()
+for dx in (0.44, 0.40, 0.36, 0.32):
+    tapxy(cx + dx * (b[2] - b[0]), cy + 0.13 * (b[3] - b[1]), 1.5)
+    if not find("Katı model"):
+        shot("k1_kenar")
+        back()
+        break
 tap("Teknik resim", 2, 12)
 if find("Antet", 1):
     tap("Tamam", 1, 10)

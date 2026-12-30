@@ -156,7 +156,7 @@
     <string name="export_stl">STL (3D printing, mm)</string>
     <string name="export_obj">OBJ (mm)</string>
     <string name="export_glb">GLB / glTF (presentation, AR, web)</string>
-    <string name="export_hidden_note">Hidden parts are not exported. For a single part, select it and tap Isolate first.</string>
+    <string name="export_hidden_note">Only visible parts are exported; hidden parts are skipped.</string>
     <string name="export_busy">Exporting…</string>
     <string name="export_done">Saved: %1$s (%2$d triangles)</string>
     <string name="export_failed">The file could not be saved.</string>
@@ -195,7 +195,7 @@
     <string name="oom_retried">The model was opened in fast quality because memory ran out.</string>
     <string name="pmi">PMI (dimensions and tolerances)</string>
     <string name="pmi_title">PMI: %1$d items</string>
-    <string name="pmi_found">This model has %1$d PMI items (dimensions, tolerances). Use the button on the right to list them.</string>
+    <string name="pmi_found">%1$d PMI items (dimensions, tolerances). List them with the right button.</string>
     <string name="pmi_hide">Hide</string>
     <string name="pmi_dimension">Dimension</string>
     <string name="pmi_tolerance">Tolerance</string>
@@ -211,8 +211,8 @@
     <string name="ar_flip">Flip</string>
     <string name="ar_scale_locked">Scale 1:1 🔒</string>
     <string name="ar_scale_free">Free scale</string>
-    <string name="ar_unsupported">This phone does not support augmented reality (Google Play Services for AR).</string>
-    <string name="ar_camera_needed">AR needs camera permission. The camera image is not saved or sent anywhere.</string>
+    <string name="ar_unsupported">This phone does not support augmented reality (ARCore).</string>
+    <string name="ar_camera_needed">AR needs the camera. The image is neither saved nor sent.</string>
     <string name="ar_intro">Augmented reality places the model on your table or floor through the camera, at its real size (1:1). Move the phone slowly until an orange area appears, then tap it. Drag with one finger or twist two fingers to rotate; Flip lays the part on another face. Scale is locked at 1:1; unlock it to pinch-zoom.\n\nThe camera image is not saved or sent anywhere.</string>
     <string name="ar_start">Start</string>
     <string name="ar_error">AR could not continue (%1$s). A report was saved.</string>
@@ -252,10 +252,7 @@
     <string name="dxf_pick_hint">Tap the flat face to cut</string>
     <string name="dxf_not_planar">This face is not flat. Tap a flat face.</string>
     <string name="dxf_title">Face to DXF</string>
-    <string name="dxf_info">Size: %1$s × %2$s mm
-Inner cutouts: %3$d
-
-1:1 scale in mm, seen from outside, bottom-left corner at 0,0. Outer contour on layer OUTER, holes on INNER.</string>
+    <string name="dxf_info">Size: %1$s × %2$s mm\nInner cutouts: %3$d\n\n1:1 scale in mm, seen from outside, bottom-left corner at 0,0. Outer contour on layer OUTER, holes on INNER.</string>
     <string name="dxf_done">DXF saved: %1$s</string>
     <string name="menu_drawing">Technical drawing (PDF/DXF)</string>
     <string name="drawing_cad_only">Technical drawings work with STEP, IGES and BREP files.</string>
@@ -552,4 +549,5 @@ Inner cutouts: %3$d
     <string name="note_saved">Note saved</string>
     <string name="note_photo">📷 photo</string>
     <string name="camera_denied">Camera permission is needed for photos</string>
+    <string name="share_file">Share</string>
 </resources>

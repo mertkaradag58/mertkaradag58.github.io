@@ -73,7 +73,7 @@ struct FusedView {
   int rot = 0;                 // resim kaç kez 90° (saat yönü tersi) çevrildi
   bool back = false;           // karşı yüz çekilmiş
   double toPixel[6] = {0};     // px = a*u + b*v + c, py = d*u + e*v + f (yaklaşık, masada)
-  // Döngünün fotoğraftaki izi (piksel): daire cx, cy, r; ötekiler köşe başına x, y. Her kenar kendi
+  // Döngünün fotoğraftaki izi (piksel): daire cx, cy, r; ötekiler x, y, kenar sırası. Her kenar kendi
   // yüksekliğindeki yerinde durur, bu yüzden çizim fotoğrafın üstüne tam oturur. Boş: bilinmiyor.
   std::vector<std::vector<double>> trace;
   double noise = 0;

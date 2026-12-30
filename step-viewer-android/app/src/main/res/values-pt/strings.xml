@@ -125,7 +125,7 @@
     <string name="export_stl">STL (impressão 3D, mm)</string>
     <string name="export_obj">OBJ (mm)</string>
     <string name="export_glb">GLB / glTF (apresentação, RA, web)</string>
-    <string name="export_hidden_note">Peças ocultas não são exportadas. Para uma única peça, selecione-a e toque antes em “Só esta”.</string>
+    <string name="export_hidden_note">Só as peças visíveis são exportadas, não as ocultas.</string>
     <string name="export_busy">Exportando…</string>
     <string name="export_done">Salvo: %1$s (%2$d triângulos)</string>
     <string name="export_failed">Não foi possível salvar o arquivo.</string>
@@ -160,7 +160,7 @@
     <string name="oom_retried">O modelo foi aberto em qualidade rápida por falta de memória.</string>
     <string name="pmi">PMI (cotas e tolerâncias)</string>
     <string name="pmi_title">PMI: %1$d itens</string>
-    <string name="pmi_found">Este modelo tem %1$d itens PMI (cotas, tolerâncias). Use o botão à direita para listá-los.</string>
+    <string name="pmi_found">%1$d itens PMI (cotas, tolerâncias). Lista: botão à direita.</string>
     <string name="pmi_hide">Ocultar</string>
     <string name="pmi_dimension">Cota</string>
     <string name="pmi_tolerance">Tolerância</string>
@@ -176,7 +176,7 @@
     <string name="ar_flip">Virar</string>
     <string name="ar_scale_locked">Escala 1:1 🔒</string>
     <string name="ar_scale_free">Escala livre</string>
-    <string name="ar_unsupported">Este celular não suporta realidade aumentada (Google Play Services para RA).</string>
+    <string name="ar_unsupported">Este celular não suporta realidade aumentada (ARCore).</string>
     <string name="ar_camera_needed">A RA precisa da permissão da câmera. A imagem não é salva nem enviada.</string>
     <string name="ar_intro">A realidade aumentada coloca o modelo na sua mesa ou no chão pela câmera, em tamanho real (1:1). Mova o telefone devagar até aparecer uma área laranja e toque nela. Um dedo gira, dois dedos mudam a escala.\n\nA imagem da câmera não é salva nem enviada.</string>
     <string name="ar_start">Começar</string>
@@ -217,10 +217,7 @@
     <string name="dxf_pick_hint">Toque na face plana a ser cortada</string>
     <string name="dxf_not_planar">Esta face não é plana. Toque em uma face plana.</string>
     <string name="dxf_title">Face para DXF</string>
-    <string name="dxf_info">Tamanho: %1$s × %2$s mm
-Recortes internos: %3$d
-
-Escala 1:1 em mm, vista de fora, canto inferior esquerdo em 0,0. Contorno externo na camada OUTER, furos em INNER.</string>
+    <string name="dxf_info">Tamanho: %1$s × %2$s mm\nRecortes internos: %3$d\n\nEscala 1:1 em mm, vista de fora, canto inferior esquerdo em 0,0. Contorno externo na camada OUTER, furos em INNER.</string>
     <string name="dxf_done">DXF salvo: %1$s</string>
     <string name="menu_drawing">Desenho técnico (PDF/DXF)</string>
     <string name="drawing_cad_only">Desenhos técnicos funcionam com arquivos STEP, IGES e BREP.</string>
@@ -389,4 +386,5 @@ Escala 1:1 em mm, vista de fora, canto inferior esquerdo em 0,0. Contorno extern
     <string name="note_saved">Nota salva</string>
     <string name="note_photo">📷 foto</string>
     <string name="camera_denied">É preciso permissão da câmera para fotos</string>
+    <string name="share_file">Compartilhar</string>
 </resources>

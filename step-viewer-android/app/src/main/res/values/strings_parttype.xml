@@ -79,7 +79,7 @@
     <string name="mm_round">Round (cylinder)</string>
     <string name="mm_none">Nothing is raised there</string>
     <string name="mm_undo_edits">Undo corrections</string>
-    <string name="mm_edge_fixed">This edge cannot be changed on its own. Tap a horizontal or vertical edge, or an overall size.</string>
+    <string name="mm_edge_fixed">This edge cannot change on its own. Tap a horizontal or vertical one.</string>
     <string name="mm_found_turned">Found from the photo: Ø%1$s, length %2$s mm. Fill in the one to change and leave the other empty.</string>
     <string name="mm_step_title">Step</string>
 </resources>

@@ -77,7 +77,7 @@
     <string name="pc_frame_hint">Move the slider to the moment where the part is seen straight on.</string>
     <string name="pc_frame_use">Use this frame</string>
     <string name="pc_detecting">Finding the outline…</string>
-    <string name="pc_detect_failed">No outline found. Tap on the part again, change the sensitivity, or draw by hand.</string>
+    <string name="pc_detect_failed">No outline found. Tap the part again or draw by hand.</string>
     <string name="pc_auto_scaled">Front view was scaled to the width of the top view</string>
     <string name="pc_scale_title">Real size</string>
     <string name="pc_scale_note">Enter the overall width or height of the part. If you enter both, the photo is also corrected for slight perspective.</string>
@@ -98,7 +98,7 @@
     <string name="pc_building">Creating the solid…</string>
     <string name="pc_need_contour">Find or draw the outline first</string>
     <string name="pc_need_front">The front view is still missing</string>
-    <string name="pc_revolve_tip">Take the photo from the side; the full silhouette is fine, the upper half is revolved.</string>
+    <string name="pc_revolve_tip">Shoot from the side; the upper half of the outline is revolved.</string>
     <string name="pc_err_title">Could not create the model</string>
     <string name="pc_err_open">The outline is missing or too small.</string>
     <string name="pc_err_bad">The outline crosses itself. Drag the crossing points apart or press Straighten, then try again.</string>
@@ -107,11 +107,7 @@
     <string name="pc_err_param">Enter a thickness greater than zero.</string>
     <string name="pc_err_build">The geometry could not be built. Simplify the outline (Straighten, fewer points) and try again.</string>
     <string name="pc_result_title">STEP ready</string>
-    <string name="pc_result">Size: %1$s × %2$s × %3$s mm
-Volume: %4$s mm³
-File: %5$s
-
-This is a rough model from a photo; check critical dimensions. You can reopen this sketch later from Saved sketches and change its dimensions.</string>
+    <string name="pc_result">Size: %1$s × %2$s × %3$s mm\nVolume: %4$s mm³\nFile: %5$s\n\nThis is a rough model from a photo; check critical dimensions. You can reopen this sketch later from Saved sketches and change its dimensions.</string>
     <string name="pc_view_model">View</string>
     <string name="pc_save">Save…</string>
     <string name="pc_share">Share</string>
@@ -120,15 +116,5 @@ This is a rough model from a photo; check critical dimensions. You can reopen th
     <string name="pc_save_mesh_note">STL / OBJ / GLB: open in viewer, then ⋮ › Export</string>
     <string name="pc_save_failed">Could not save</string>
     <string name="pc_camera_denied">Camera permission is needed to take a photo</string>
-    <string name="pc_help">1. Place the part on a plain surface with a different colour (e.g. white paper for a dark part) and take the photo straight on, from as far away as possible and zoomed in a little, so that perspective distortion stays small.
-
-2. Tap on the part: the outline and holes are found automatically. If the shadow is included or a part is missing, use Detection settings.
-
-3. Enter one known dimension with Scale (e.g. overall width). Then tap any edge or hole and type its real size. Straighten makes nearly horizontal / vertical edges exact.
-
-4. Create STEP: plate parts with a thickness, block parts from two views (top + front), shafts and flanges by revolving.
-
-A single photo cannot capture hidden depth, threads, chamfers or inner pockets; the result is a rough model for quick dimensioning, quotes and fixtures. Sketches are saved: you can reopen them later, change dimensions and create the STEP again.
-
-Technical drawings: choose Multi-view, then Technical drawing (PDF, image or photo of the paper). Tap inside the front view, then switch to Top and Side and tap inside those views on the same page. Enter one dimension with Scale; the other views use the same scale. In both ISO E (European) and ISO A (American) drawings the front of the part is at the bottom of the top view, so keep Part front: bottom of image. The view to the right of the front view is seen from the left in ISO E and from the right in ISO A; set Side view accordingly. Only outer outlines and round holes are taken; sections, hidden lines, chamfers and threads are ignored.</string>
+    <string name="pc_help">1. Place the part on a plain surface with a different colour (e.g. white paper for a dark part) and take the photo straight on, from as far away as possible and zoomed in a little, so that perspective distortion stays small.\n\n2. Tap on the part: the outline and holes are found automatically. If the shadow is included or a part is missing, use Detection settings.\n\n3. Enter one known dimension with Scale (e.g. overall width). Then tap any edge or hole and type its real size. Straighten makes nearly horizontal / vertical edges exact.\n\n4. Create STEP: plate parts with a thickness, block parts from two views (top + front), shafts and flanges by revolving.\n\nA single photo cannot capture hidden depth, threads, chamfers or inner pockets; the result is a rough model for quick dimensioning, quotes and fixtures. Sketches are saved: you can reopen them later, change dimensions and create the STEP again.\n\nTechnical drawings: choose Multi-view, then Technical drawing (PDF, image or photo of the paper). Tap inside the front view, then switch to Top and Side and tap inside those views on the same page. Enter one dimension with Scale; the other views use the same scale. In both ISO E (European) and ISO A (American) drawings the front of the part is at the bottom of the top view, so keep Part front: bottom of image. The view to the right of the front view is seen from the left in ISO E and from the right in ISO A; set Side view accordingly. Only outer outlines and round holes are taken; sections, hidden lines, chamfers and threads are ignored.</string>
 </resources>

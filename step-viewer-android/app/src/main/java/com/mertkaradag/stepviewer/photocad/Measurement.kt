@@ -71,6 +71,9 @@ class FitShape(
     /** Şeklin fotoğraftaki izi (düzeltilmiş resim pikseli); null: tek eşlemle çizilir. */
     var image: FitShape? = null
 
+    /** İzde her doğru parçasının ait olduğu kenar (yüksekliği değişen kenar birkaç parça çizilir). */
+    var edges: IntArray? = null
+
     fun copy(): FitShape = FitShape(src, inner, circle, cx, cy, r, xs.copyOf(), ys.copyOf(), bs.copyOf()).also { it.image = image }
 
     /** Kontur boyunca noktalar; yaylar parçalanır. */

@@ -77,7 +77,7 @@
     <string name="pc_frame_hint">Kaydırıcıyı parçanın tam karşıdan göründüğü ana getirin.</string>
     <string name="pc_frame_use">Bu kareyi kullan</string>
     <string name="pc_detecting">Kontur bulunuyor…</string>
-    <string name="pc_detect_failed">Kontur bulunamadı. Parçaya tekrar dokunun, hassasiyeti değiştirin ya da elle çizin.</string>
+    <string name="pc_detect_failed">Kontur bulunamadı. Parçaya yeniden dokunun ya da elle çizin.</string>
     <string name="pc_auto_scaled">Ön görünüş, üst görünüşün genişliğine göre ölçeklendi</string>
     <string name="pc_scale_title">Gerçek ölçü</string>
     <string name="pc_scale_note">Parçanın toplam genişliğini veya yüksekliğini girin. İkisini birden girerseniz fotoğraftaki hafif açı da düzeltilir.</string>
@@ -107,11 +107,7 @@
     <string name="pc_err_param">Sıfırdan büyük bir kalınlık girin.</string>
     <string name="pc_err_build">Geometri oluşturulamadı. Konturu sadeleştirip (Düzle, daha az nokta) tekrar deneyin.</string>
     <string name="pc_result_title">STEP hazır</string>
-    <string name="pc_result">Boyut: %1$s × %2$s × %3$s mm
-Hacim: %4$s mm³
-Dosya: %5$s
-
-Bu, fotoğraftan çıkarılmış kaba bir modeldir; kritik ölçüleri kontrol edin. Çizimi sonradan Kayıtlı çizimler\'den açıp ölçüleri değiştirebilirsiniz.</string>
+    <string name="pc_result">Boyut: %1$s × %2$s × %3$s mm\nHacim: %4$s mm³\nDosya: %5$s\n\nBu, fotoğraftan çıkarılmış kaba bir modeldir; kritik ölçüleri kontrol edin. Çizimi sonradan Kayıtlı çizimler\'den açıp ölçüleri değiştirebilirsiniz.</string>
     <string name="pc_view_model">Görüntüle</string>
     <string name="pc_save">Kaydet…</string>
     <string name="pc_share">Paylaş</string>
@@ -120,15 +116,5 @@ Bu, fotoğraftan çıkarılmış kaba bir modeldir; kritik ölçüleri kontrol e
     <string name="pc_save_mesh_note">STL / OBJ / GLB: görüntüleyicide aç, sonra ⋮ › Dışa aktar</string>
     <string name="pc_save_failed">Kaydedilemedi</string>
     <string name="pc_camera_denied">Fotoğraf çekmek için kamera izni gerekli</string>
-    <string name="pc_help">1. Parçayı farklı renkte düz bir zemine koyun (ör. koyu parça için beyaz kağıt) ve fotoğrafı tam karşıdan çekin. Perspektif bozulmasını azaltmak için biraz uzaktan ve hafif yakınlaştırarak çekin.
-
-2. Parçaya dokunun: dış kontur ve delikler otomatik bulunur. Gölge de alınıyorsa veya parçanın bir kısmı eksikse Algılama ayarı\'nı kullanın.
-
-3. Ölçek ile bilinen bir ölçüyü girin (ör. toplam genişlik). Sonra herhangi bir kenara veya deliğe dokunup gerçek ölçüsünü yazın. Düzle, yataya / dikeye yakın kenarları tam düz yapar.
-
-4. STEP oluşturun: plaka parçalar kalınlık vererek, blok parçalar iki görünüşten (üst + ön), mil ve flanşlar döndürerek.
-
-Tek fotoğraf gizli derinliği, dişleri, pahları veya iç cepleri yakalayamaz; sonuç hızlı ölçülendirme, teklif ve fikstür için kaba bir modeldir. Çizimler saklanır: sonradan açıp ölçüleri değiştirerek STEP\'i yeniden üretebilirsiniz.
-
-Teknik resim: Çok görünüş yöntemini seçin, sonra Teknik resim (PDF, resim ya da kağıdın fotoğrafı). Ön görünüşün çerçevesinin içine dokunun, ardından Üst ve Yan sekmelerine geçip aynı sayfada o görünüşlerin içine dokunun. Ölçek ile tek bir ölçü girin; diğer görünüşler aynı ölçeği kullanır. Hem ISO E (Avrupa) hem ISO A (Amerikan) resimlerde parçanın önü üst görünüşün alt kenarındadır, Parçanın önü: resmin altında kalsın. Ön görünüşün sağındaki görünüş ISO E\'de soldan, ISO A\'da sağdan bakıştır; Yan görünüş düğmesini buna göre seçin. Yalnızca dış konturlar ve yuvarlak delikler alınır; kesitler, gizli çizgiler, pahlar ve dişler dikkate alınmaz.</string>
+    <string name="pc_help">1. Parçayı farklı renkte düz bir zemine koyun (ör. koyu parça için beyaz kağıt) ve fotoğrafı tam karşıdan çekin. Perspektif bozulmasını azaltmak için biraz uzaktan ve hafif yakınlaştırarak çekin.\n\n2. Parçaya dokunun: dış kontur ve delikler otomatik bulunur. Gölge de alınıyorsa veya parçanın bir kısmı eksikse Algılama ayarı\'nı kullanın.\n\n3. Ölçek ile bilinen bir ölçüyü girin (ör. toplam genişlik). Sonra herhangi bir kenara veya deliğe dokunup gerçek ölçüsünü yazın. Düzle, yataya / dikeye yakın kenarları tam düz yapar.\n\n4. STEP oluşturun: plaka parçalar kalınlık vererek, blok parçalar iki görünüşten (üst + ön), mil ve flanşlar döndürerek.\n\nTek fotoğraf gizli derinliği, dişleri, pahları veya iç cepleri yakalayamaz; sonuç hızlı ölçülendirme, teklif ve fikstür için kaba bir modeldir. Çizimler saklanır: sonradan açıp ölçüleri değiştirerek STEP\'i yeniden üretebilirsiniz.\n\nTeknik resim: Çok görünüş yöntemini seçin, sonra Teknik resim (PDF, resim ya da kağıdın fotoğrafı). Ön görünüşün çerçevesinin içine dokunun, ardından Üst ve Yan sekmelerine geçip aynı sayfada o görünüşlerin içine dokunun. Ölçek ile tek bir ölçü girin; diğer görünüşler aynı ölçeği kullanır. Hem ISO E (Avrupa) hem ISO A (Amerikan) resimlerde parçanın önü üst görünüşün alt kenarındadır, Parçanın önü: resmin altında kalsın. Ön görünüşün sağındaki görünüş ISO E\'de soldan, ISO A\'da sağdan bakıştır; Yan görünüş düğmesini buna göre seçin. Yalnızca dış konturlar ve yuvarlak delikler alınır; kesitler, gizli çizgiler, pahlar ve dişler dikkate alınmaz.</string>
 </resources>

@@ -127,7 +127,7 @@
     <string name="export_stl">STL (3D-печать, мм)</string>
     <string name="export_obj">OBJ (мм)</string>
     <string name="export_glb">GLB / glTF (презентация, AR, веб)</string>
-    <string name="export_hidden_note">Скрытые детали не экспортируются. Для одной детали выберите её и нажмите «Только эта».</string>
+    <string name="export_hidden_note">Экспортируются только видимые детали.</string>
     <string name="export_busy">Экспорт…</string>
     <string name="export_done">Сохранено: %1$s (треугольников: %2$d)</string>
     <string name="export_failed">Не удалось сохранить файл.</string>
@@ -182,8 +182,8 @@
     <string name="ar_flip">Перевернуть</string>
     <string name="ar_scale_locked">Масштаб 1:1 🔒</string>
     <string name="ar_scale_free">Свободный масштаб</string>
-    <string name="ar_unsupported">Этот телефон не поддерживает дополненную реальность (Сервисы Google Play для AR).</string>
-    <string name="ar_camera_needed">Для AR нужно разрешение на камеру. Изображение не сохраняется и никуда не отправляется.</string>
+    <string name="ar_unsupported">Этот телефон не поддерживает дополненную реальность (ARCore).</string>
+    <string name="ar_camera_needed">Для AR нужна камера. Изображение не сохраняется и не отправляется.</string>
     <string name="ar_intro">Дополненная реальность ставит модель через камеру на ваш стол или пол в натуральную величину (1:1). Медленно двигайте телефон, пока не появится оранжевая область, затем коснитесь её. Один палец вращает, два пальца масштабируют.\n\nИзображение с камеры не сохраняется и никуда не отправляется.</string>
     <string name="ar_start">Начать</string>
     <string name="ar_error">AR не может продолжить работу (%1$s). Отчёт сохранён.</string>
@@ -223,10 +223,7 @@
     <string name="dxf_pick_hint">Коснитесь плоской грани для резки</string>
     <string name="dxf_not_planar">Эта грань не плоская. Коснитесь плоской грани.</string>
     <string name="dxf_title">Грань в DXF</string>
-    <string name="dxf_info">Размер: %1$s × %2$s мм
-Внутренних вырезов: %3$d
-
-Масштаб 1:1 в мм, вид снаружи, левый нижний угол в 0,0. Внешний контур на слое OUTER, отверстия на INNER.</string>
+    <string name="dxf_info">Размер: %1$s × %2$s мм\nВнутренних вырезов: %3$d\n\nМасштаб 1:1 в мм, вид снаружи, левый нижний угол в 0,0. Внешний контур на слое OUTER, отверстия на INNER.</string>
     <string name="dxf_done">DXF сохранён: %1$s</string>
     <string name="menu_drawing">Чертёж (PDF/DXF)</string>
     <string name="drawing_cad_only">Чертежи работают с файлами STEP, IGES и BREP.</string>
@@ -395,4 +392,5 @@
     <string name="note_saved">Заметка сохранена</string>
     <string name="note_photo">📷 фото</string>
     <string name="camera_denied">Для фото нужно разрешение камеры</string>
+    <string name="share_file">Поделиться</string>
 </resources>

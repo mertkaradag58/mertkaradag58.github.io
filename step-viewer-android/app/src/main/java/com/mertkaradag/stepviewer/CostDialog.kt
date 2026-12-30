@@ -212,7 +212,7 @@ class CostDialog(
             .setTitle(R.string.cost_title)
             .setView(scroll)
             .setPositiveButton(R.string.ok, null)
-            .setNeutralButton(R.string.menu_share) { _, _ -> share() }
+            .setNeutralButton(R.string.share_file) { _, _ -> share() }
             .show()
 
         runInBackground {
@@ -492,7 +492,7 @@ class CostDialog(
             putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.cost_title))
             putExtra(Intent.EXTRA_TEXT, shareText)
         }
-        context.startActivity(Intent.createChooser(send, context.getString(R.string.menu_share)))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_file)))
     }
 
     // -----------------------------------------------------------------------

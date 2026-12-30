@@ -11,7 +11,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import java.util.Locale
-import kotlin.math.max
 
 /** Sayı biçimlendirme (cihaz diline göre ondalık ayırıcı). */
 fun fmt(value: Double, digits: Int = Units.decimals): String =
@@ -94,17 +93,24 @@ fun searchFold(s: String): String =
     java.text.Normalizer.normalize(s.lowercase(java.util.Locale.ROOT).replace('ı', 'i'), java.text.Normalizer.Form.NFD)
         .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
 
-/** Klavye açılınca alttan açılan panelin içeriği klavyenin üstünde kalır (dosya, araç, parça arama; ölçü yazma). */
+/**
+ * Klavye açılınca alttan açılan panelin içeriği klavyenin üstünde kalır (dosya, araç, parça arama; ölçü
+ * yazma). Android sürümüne göre pencere kendisi de küçülebilir: yalnız gerçekten örtülen kadar boşluk eklenir.
+ */
 @Suppress("DEPRECATION")
 fun BottomSheetDialog.fitKeyboard(content: View) {
     window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
     val base = content.paddingBottom
-    ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets ->
-        val ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
-        val bars = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-        v.updatePadding(bottom = base + max(0, ime - bars))
-        insets
+    val at = IntArray(2)
+    fun fit() {
+        val ime = ViewCompat.getRootWindowInsets(content)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+        content.getLocationInWindow(at)
+        val covered = at[1] + content.height - (content.rootView.height - ime)
+        val pad = base + if (ime > 0) covered.coerceIn(0, ime) else 0
+        if (content.paddingBottom != pad) content.updatePadding(bottom = pad)
     }
+    content.viewTreeObserver.addOnGlobalLayoutListener { fit() }
+    ViewCompat.setOnApplyWindowInsetsListener(content) { v, insets -> v.post { fit() }; insets }
 }
 
 /** Tam ekran koyu pencere: çentikli ekranda üstte arkadaki ekran görünmez, renk kenara kadar uzanır. */
@@ -112,6 +118,7 @@ fun Dialog.fullBleed(color: Int) {
     val w = window ?: return
     w.setBackgroundDrawable(ColorDrawable(color))
     WindowCompat.setDecorFitsSystemWindows(w, false)
+    WindowCompat.getInsetsController(w, w.decorView).run { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) w.attributes = w.attributes.apply {
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }

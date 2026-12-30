@@ -155,7 +155,7 @@
     <string name="export_stl">STL (3D baskı, mm)</string>
     <string name="export_obj">OBJ (mm)</string>
     <string name="export_glb">GLB / glTF (sunum, AR, web)</string>
-    <string name="export_hidden_note">Gizli parçalar dışa aktarılmaz. Tek parça için önce parçayı seçip Yalnız göster deyin.</string>
+    <string name="export_hidden_note">Yalnız görünen parçalar aktarılır, gizli olanlar atlanır.</string>
     <string name="export_busy">Dışa aktarılıyor…</string>
     <string name="export_done">Kaydedildi: %1$s (%2$d üçgen)</string>
     <string name="export_failed">Dosya kaydedilemedi.</string>
@@ -194,7 +194,7 @@
     <string name="oom_retried">Model bellek yetmediği için hızlı kalitede açıldı.</string>
     <string name="pmi">PMI (ölçü ve toleranslar)</string>
     <string name="pmi_title">PMI: %1$d öğe</string>
-    <string name="pmi_found">Bu modelde %1$d PMI öğesi var (ölçü, tolerans). Sağdaki düğmeden listeleyin.</string>
+    <string name="pmi_found">%1$d PMI öğesi (ölçü, tolerans) var. Sağdaki düğmeden listeleyin.</string>
     <string name="pmi_hide">Gizle</string>
     <string name="pmi_dimension">Ölçü</string>
     <string name="pmi_tolerance">Tolerans</string>
@@ -210,8 +210,8 @@
     <string name="ar_flip">Devir</string>
     <string name="ar_scale_locked">Ölçek 1:1 🔒</string>
     <string name="ar_scale_free">Serbest ölçek</string>
-    <string name="ar_unsupported">Bu telefon artırılmış gerçekliği (Google Play AR hizmetleri) desteklemiyor.</string>
-    <string name="ar_camera_needed">AR için kamera izni gerekiyor. Görüntü kaydedilmez ve hiçbir yere gönderilmez.</string>
+    <string name="ar_unsupported">Bu telefon artırılmış gerçekliği (ARCore) desteklemiyor.</string>
+    <string name="ar_camera_needed">AR için kamera izni gerekir. Görüntü kaydedilmez, gönderilmez.</string>
     <string name="ar_intro">Artırılmış gerçeklik, modeli kamera üzerinden masanıza veya zemine gerçek boyutunda (1:1) yerleştirir. Turuncu bir alan çıkana kadar telefonu yavaşça gezdirin, sonra o alana dokunun. Tek parmakla sürükleyin veya iki parmağı çevirin: model döner. Devir düğmesi parçayı başka bir yüzü üzerine yatırır. Ölçek 1:1\'e kilitlidir; kilidi açınca iki parmakla büyütüp küçültebilirsiniz.\n\nKamera görüntüsü kaydedilmez ve hiçbir yere gönderilmez.</string>
     <string name="ar_start">Başla</string>
     <string name="ar_error">AR devam edemedi (%1$s). Bir rapor kaydedildi.</string>
@@ -251,10 +251,7 @@
     <string name="dxf_pick_hint">Kesilecek düz yüze dokunun</string>
     <string name="dxf_not_planar">Bu yüz düz değil. Düz bir yüze dokunun.</string>
     <string name="dxf_title">Yüzeyi DXF\'e aktar</string>
-    <string name="dxf_info">Ölçü: %1$s × %2$s mm
-İç kesim: %3$d
-
-1:1 ölçek, mm, dışarıdan bakış, sol alt köşe 0,0. Dış kontur OUTER katmanında, delikler INNER katmanında.</string>
+    <string name="dxf_info">Ölçü: %1$s × %2$s mm\nİç kesim: %3$d\n\n1:1 ölçek, mm, dışarıdan bakış, sol alt köşe 0,0. Dış kontur OUTER katmanında, delikler INNER katmanında.</string>
     <string name="dxf_done">DXF kaydedildi: %1$s</string>
     <string name="menu_drawing">Teknik resim (PDF/DXF)</string>
     <string name="drawing_cad_only">Teknik resim STEP, IGES ve BREP dosyalarında çalışır.</string>
@@ -551,4 +548,5 @@
     <string name="note_saved">Not kaydedildi</string>
     <string name="note_photo">📷 fotoğraf</string>
     <string name="camera_denied">Fotoğraf için kamera izni gerekiyor</string>
+    <string name="share_file">Paylaş</string>
 </resources>

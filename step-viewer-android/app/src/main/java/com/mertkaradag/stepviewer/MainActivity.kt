@@ -2469,7 +2469,7 @@ class MainActivity : AppCompatActivity() {
                         pendingDxf = text
                         exportDxf.launch(baseFileName() + "_kesim.dxf")
                     }
-                    .setNeutralButton(R.string.menu_share) { _, _ -> shareDxf(text) }
+                    .setNeutralButton(R.string.share_file) { _, _ -> shareDxf(text) }
                     .setNegativeButton(R.string.cancel, null)
                     .setOnDismissListener {
                         holeHighlight = IntArray(0)
@@ -2503,7 +2503,7 @@ class MainActivity : AppCompatActivity() {
                 putExtra(Intent.EXTRA_TEXT, currentName)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+            startActivity(Intent.createChooser(send, getString(R.string.share_file)))
             adAfterShare = true
         } catch (e: Exception) {
             Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -2812,7 +2812,7 @@ class MainActivity : AppCompatActivity() {
                         putExtra(Intent.EXTRA_TEXT, currentName)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                    startActivity(Intent.createChooser(send, getString(R.string.share_file)))
                     adAfterShare = true
                 } catch (e: Exception) {
                     Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -2933,7 +2933,7 @@ class MainActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_TEXT, currentName)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                startActivity(Intent.createChooser(send, getString(R.string.share_file)))
                 adAfterShare = true
             } catch (e: Exception) {
                 Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()
@@ -3154,7 +3154,7 @@ class MainActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_TEXT, currentName)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(send, getString(R.string.share_title)))
+                startActivity(Intent.createChooser(send, getString(R.string.share_file)))
                 adAfterShare = true
             } catch (e: Exception) {
                 Toast.makeText(this, R.string.share_failed, Toast.LENGTH_SHORT).show()

@@ -69,7 +69,7 @@ class InspectionSheet(
         header.addView(MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             setIconResource(R.drawable.ic_share)
             iconPadding = 0
-            contentDescription = context.getString(R.string.menu_share)
+            contentDescription = context.getString(R.string.share_file)
             setOnClickListener {
                 report.save()
                 dialog.dismiss()

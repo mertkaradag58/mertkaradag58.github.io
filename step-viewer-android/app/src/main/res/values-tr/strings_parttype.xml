@@ -79,7 +79,7 @@
     <string name="mm_round">Yuvarlak (silindir)</string>
     <string name="mm_none">Orada çıkıntı yok</string>
     <string name="mm_undo_edits">Düzeltmeleri geri al</string>
-    <string name="mm_edge_fixed">Bu kenar tek başına değiştirilemez. Yatay ya da dikey bir kenara veya toplam ölçüye dokunun.</string>
+    <string name="mm_edge_fixed">Bu kenar tek başına değişmez. Yatay ya da dikey bir kenara dokunun.</string>
     <string name="mm_found_turned">Fotoğraftan bulunan: Ø%1$s, boy %2$s mm. Değişecek olanı yazın, diğerini boş bırakın.</string>
     <string name="mm_step_title">Kademe</string>
 </resources>

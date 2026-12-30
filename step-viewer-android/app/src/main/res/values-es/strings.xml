@@ -125,7 +125,7 @@
     <string name="export_stl">STL (impresión 3D, mm)</string>
     <string name="export_obj">OBJ (mm)</string>
     <string name="export_glb">GLB / glTF (presentación, RA, web)</string>
-    <string name="export_hidden_note">Las piezas ocultas no se exportan. Para una sola pieza, selecciónela y toque primero «Solo esta».</string>
+    <string name="export_hidden_note">Solo se exportan las piezas visibles, no las ocultas.</string>
     <string name="export_busy">Exportando…</string>
     <string name="export_done">Guardado: %1$s (%2$d triángulos)</string>
     <string name="export_failed">No se pudo guardar el archivo.</string>
@@ -160,7 +160,7 @@
     <string name="oom_retried">El modelo se abrió en calidad rápida porque faltó memoria.</string>
     <string name="pmi">PMI (cotas y tolerancias)</string>
     <string name="pmi_title">PMI: %1$d elementos</string>
-    <string name="pmi_found">Este modelo tiene %1$d elementos PMI (cotas, tolerancias). Use el botón de la derecha para verlos.</string>
+    <string name="pmi_found">%1$d elementos PMI (cotas, tolerancias). Lista: botón de la derecha.</string>
     <string name="pmi_hide">Ocultar</string>
     <string name="pmi_dimension">Cota</string>
     <string name="pmi_tolerance">Tolerancia</string>
@@ -176,7 +176,7 @@
     <string name="ar_flip">Voltear</string>
     <string name="ar_scale_locked">Escala 1:1 🔒</string>
     <string name="ar_scale_free">Escala libre</string>
-    <string name="ar_unsupported">Este teléfono no admite realidad aumentada (Servicios de Google Play para RA).</string>
+    <string name="ar_unsupported">Este teléfono no admite realidad aumentada (ARCore).</string>
     <string name="ar_camera_needed">La RA necesita permiso de cámara. La imagen no se guarda ni se envía.</string>
     <string name="ar_intro">La realidad aumentada coloca el modelo sobre tu mesa o suelo a través de la cámara, a tamaño real (1:1). Mueve el teléfono despacio hasta que aparezca una zona naranja y tócala. Un dedo gira, dos dedos escalan.\n\nLa imagen de la cámara no se guarda ni se envía.</string>
     <string name="ar_start">Empezar</string>
@@ -217,10 +217,7 @@
     <string name="dxf_pick_hint">Toca la cara plana que quieres cortar</string>
     <string name="dxf_not_planar">Esta cara no es plana. Toca una cara plana.</string>
     <string name="dxf_title">Cara a DXF</string>
-    <string name="dxf_info">Tamaño: %1$s × %2$s mm
-Recortes interiores: %3$d
-
-Escala 1:1 en mm, vista desde fuera, esquina inferior izquierda en 0,0. Contorno exterior en la capa OUTER, agujeros en INNER.</string>
+    <string name="dxf_info">Tamaño: %1$s × %2$s mm\nRecortes interiores: %3$d\n\nEscala 1:1 en mm, vista desde fuera, esquina inferior izquierda en 0,0. Contorno exterior en la capa OUTER, agujeros en INNER.</string>
     <string name="dxf_done">DXF guardado: %1$s</string>
     <string name="menu_drawing">Plano técnico (PDF/DXF)</string>
     <string name="drawing_cad_only">Los planos técnicos funcionan con archivos STEP, IGES y BREP.</string>
@@ -389,4 +386,5 @@ Escala 1:1 en mm, vista desde fuera, esquina inferior izquierda en 0,0. Contorno
     <string name="note_saved">Nota guardada</string>
     <string name="note_photo">📷 foto</string>
     <string name="camera_denied">Se necesita permiso de cámara para fotos</string>
+    <string name="share_file">Compartir</string>
 </resources>
