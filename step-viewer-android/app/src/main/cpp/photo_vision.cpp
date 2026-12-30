@@ -1195,6 +1195,81 @@ double ShadowThreshold(const Plane* ch, const std::vector<int>& lab, int pick, i
   return 0.8 * (bgSum / n) * (1 - cut);
 }
 
+// Eşiği kıl payı geçen gölge parçaları (ahşap damarı boyunca saçaklar) maskeden atılır. Gölge artığı
+// iki özelliğiyle tanınır: rengi zeminin koyulaşmışıdır ve dış sınırında gerçek bir kenar yoktur,
+// gölge maskenin dışında da aynı koyulukta sürer. Rengi zemine benzeyen parçada hiçbir şey yapılmaz.
+template <class Model>
+void DropShadowScraps(const Plane* ch, std::vector<uint8_t>& mask, int w, int h, const Model& model) {
+  std::vector<float> ratio((size_t)w * h, 1);
+  std::vector<uint8_t> like((size_t)w * h, 0), core = mask;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) {
+      const size_t i = (size_t)y * w + x;
+      const double r = ch[0].at(x, y) / std::max(1.0, model(0, x, y)), a = r * model(1, x, y), b = r * model(2, x, y), hue = std::hypot(a, b);
+      ratio[i] = (float)r;
+      like[i] = r > 0.15 && r < 0.97 && hue > 10 && std::hypot(ch[1].at(x, y) - a, ch[2].at(x, y) - b) < 0.35 * hue;
+    }
+  Morph(core, w, h, 3, false);
+  double n = 0, same = 0, area = 0;
+  std::vector<double> rs;
+  for (size_t i = 0; i < core.size(); ++i) {
+    area += mask[i];
+    if (!core[i]) continue;
+    n += 1, same += like[i];
+    if (!like[i]) rs.push_back(ratio[i]);
+  }
+  if (n < 100 || same > 0.25 * n) return;
+  const double part = Median(rs);
+  std::vector<uint8_t> shade = mask;
+  for (size_t i = 0; i < shade.size(); ++i) shade[i] = mask[i] && like[i];
+  Morph(shade, w, h, 1, false);
+  Morph(shade, w, h, 1, true);
+  for (size_t i = 0; i < shade.size(); ++i) shade[i] = shade[i] && mask[i];
+  std::vector<Component> comps;
+  const std::vector<int> lab = Label(shade, w, h, 1, true, comps);
+  // Her artık için: içi ile maskenin 3 nokta dışı arasındaki koyuluk farkı
+  std::vector<double> step(comps.size(), 0), rim(comps.size(), 0), tone(comps.size(), 0);
+  const int dx[8] = {1, -1, 0, 0, 1, 1, -1, -1}, dy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+  for (int y = 4; y + 4 < h; ++y)
+    for (int x = 4; x + 4 < w; ++x) {
+      const int l = lab[(size_t)y * w + x];
+      if (l < 0) continue;
+      tone[l] += ratio[(size_t)y * w + x];
+      for (int k = 0; k < 8; ++k) {
+        if (mask[(size_t)(y + dy[k]) * w + x + dx[k]]) continue;
+        const size_t o = (size_t)(y + 3 * dy[k]) * w + x + 3 * dx[k];
+        if (mask[o]) continue;
+        rim[l] += 1;
+        step[l] += like[o] ? std::fabs(ratio[o] - ratio[(size_t)y * w + x]) : 0.3;
+      }
+    }
+  std::vector<uint8_t> drop((size_t)w * h, 0);
+  bool any = false;
+  for (size_t i = 0; i < drop.size(); ++i) {
+    const int l = lab[i];
+    if (l < 0 || rim[l] < 6 || comps[l].area > 0.2 * area) continue;
+    drop[i] = step[l] < 0.10 * rim[l] && std::fabs(tone[l] / comps[l].area - part) > 0.08;
+    any = any || drop[i];
+  }
+  if (!any) return;
+  for (size_t i = 0; i < mask.size(); ++i) mask[i] = mask[i] && !drop[i];
+  // Artığın çevresinde kalan ince kıymıklar: önce gölge renginde olanlar, sonra tek noktalık uçlar
+  std::vector<uint8_t> open = mask, near = drop;
+  Morph(near, w, h, 12, true);
+  for (int r = 3; r >= 1; r -= 2) {
+    open = mask;
+    Morph(open, w, h, r, false);
+    Morph(open, w, h, r, true);
+    for (size_t i = 0; i < mask.size(); ++i) mask[i] = mask[i] && (open[i] || !near[i] || (r > 1 && !like[i]));
+  }
+  comps.clear();
+  const std::vector<int> left = Label(mask, w, h, 1, true, comps);
+  size_t big = 0;
+  for (size_t k = 1; k < comps.size(); ++k)
+    if (comps[k].area > comps[big].area) big = k;
+  for (size_t i = 0; i < mask.size(); ++i) mask[i] = left[i] == (int)big;
+}
+
 Segmentation SegmentPart(const ImageView& img, const SegmentOptions& opt) {
   Segmentation out;
   const int st = std::max(1, (int)std::ceil(std::max(img.w, img.h) / 1100.0));
@@ -1450,6 +1525,7 @@ Segmentation SegmentPart(const ImageView& img, const SegmentOptions& opt) {
   }
   if (pick < 0 || comps[pick].area < 0.0006 * w * h) return out;
   for (size_t i = 0; i < mask.size(); ++i) mask[i] = lab[i] == pick;
+  DropShadowScraps(ch, mask, w, h, [&](int c, int x, int y) { return model(c, x, y); });
   // Parça geçerli alanın kenarına değiyor mu?
   {
     std::vector<uint8_t> rim = inner;

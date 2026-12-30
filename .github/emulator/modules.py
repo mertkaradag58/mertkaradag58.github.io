@@ -21,7 +21,6 @@ shot("m_araclar")
 type_in(0, "gecme")
 time.sleep(1)
 shot("m_arama_klavye")
-print("arama kutulari", [(t, c.split(".")[-1], b) for t, _, c, b in nodes()][:40], flush=True)
 back(2)
 if not find("Atölye"):
     tap("Araçlar", 2, 1.5)
