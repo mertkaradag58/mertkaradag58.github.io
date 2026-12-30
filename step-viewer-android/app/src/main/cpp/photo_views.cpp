@@ -2729,6 +2729,7 @@ struct Turned {
   std::vector<ProfilePoint> side[2]; // alın dışındaki noktalar: eksenin üstü / altı
   std::vector<ProfilePoint> half[2]; // soldan sağa sıralı yarım profil noktaları
   double spread = 0;                 // alın çemberlerinin bir düzleme oturma hatası (mm)
+  double faces = 0;                  // bu hatanın ölçülebildiği alın uzunluğu (nokta)
   Axis3 ax;
 };
 
@@ -2843,6 +2844,7 @@ void MapHalves(Turned& t, const std::vector<ProfilePoint>& prof) {
     }
   }
   t.spread = cnt > 0 ? sum / cnt : 0;
+  t.faces = cnt;
   for (int h = 0; h < 2; ++h) t.side[h].clear(), t.half[h].clear();
   // Kontur sırasıyla: sol uçtan sağ uca iki yol
   std::vector<std::pair<ProfilePoint, int>> path;  // nokta, yarı
@@ -3036,6 +3038,9 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
   fo.mm = side.mm, fo.footX = side.footX, fo.footY = side.footY, fo.detail = side.detail, fo.tidy = false;
   const FitResult flat = FitLoops(side.loops, fo);
   if (!flat.ok) return res;
+#ifdef PV_DEBUG
+  if (std::getenv("PV_MODE")) std::printf("   konturgurultu %.3f\n", flat.noise);
+#endif
   std::vector<std::vector<Seg>> segs(1);
   if (!flat.loops[0].circle) segs[0] = Segments(flat.loops[0], false, {});
   const double rot0 = segs[0].empty() ? 0 : -Align(segs, H, 1, false);  // y yukarı düzlemde
@@ -3043,6 +3048,8 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
   struct Try {
     bool ok = false;
     double asym = 1e9, L = 0, noise = 0, rot = 0;
+    double cover = 0;  // iki yarının birlikte göründüğü uzunluk oranı
+    double cost = 1e9;
     std::vector<double> prof;
     Turned t;
   } best;
@@ -3084,7 +3091,7 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
       t.ax.z0 = R;
       t.ax.y = 0.5 * (b.v0 + b.v1) * (H - R) / H;
       std::vector<ProfilePoint> prof;
-      double asym = 1e9, L0 = b.du(), slope = 0;
+      double asym = 1e9, L0 = b.du(), slope = 0, cover = 0;
       for (int it = 0; it < 14; ++it) {
         MapHalves(t, prof);
         if (t.side[0].size() < 20 || t.side[1].size() < 20) break;
@@ -3107,6 +3114,7 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
           diff.push_back(0.5 * (A[i].r - B[j].r));
         }
         if (mid.size() < 8) break;
+        cover = (double)mid.size() / bins;
         const double md = Median2(diff, 0.5);
         for (size_t i = 0; i < mid.size(); ++i) {
           const double w = 1 / (1 + Sq((diff[i] - md) / 0.3));
@@ -3137,13 +3145,29 @@ FuseResult FuseTurned(const ViewPhoto& side, const ViewPhoto& end, const FuseOpt
       if (prof.empty() || !(L0 > 0.5)) continue;
       q.asym = asym / std::max(1.0, MaxRadius(prof, -1e18, 1e18));
       q.L = L0;
+      q.cover = cover;
       q.ok = t.half[0].size() > 5 && t.half[1].size() > 5;
       mode[level] = q;
       if (level == 0 && std::fabs(slope) < 0.02) break;
     }
-    Try& q = mode[1].ok && (!mode[0].ok || mode[1].t.spread + mode[1].asym * R < 0.7 * (mode[0].t.spread + mode[0].asym * R) - 0.02) ? mode[1] : mode[0];
+#ifdef PV_DEBUG
+    if (std::getenv("PV_MODE"))
+      std::printf("   eksen %d: ok %d %d L %.1f R %.1f asim %.4f yayilma %.2f kapsam %.2f %.2f\n", axis, mode[0].ok, mode[1].ok, mode[0].L, R, mode[0].asym, mode[0].t.spread, mode[0].cover, mode[1].cover);
+    if (std::getenv("PV_MODE") && mode[0].ok && mode[1].ok)
+      std::printf("   eksen %d: egik %.1f yayilma %.3f asim %.4f | duz yayilma %.3f asim %.4f R %.1f alin %.0f %.0f\n", axis, std::atan(mode[0].t.ax.b) / kDeg, mode[0].t.spread, mode[0].asym, mode[1].t.spread, mode[1].asym, R, mode[0].t.faces, mode[1].t.faces);
+#endif
+    // Alnı bulunamayan duruşun hatası da ölçülememiştir; ölçülemeyen uzunluk 2 mm hata sayılır
+    const double faces = std::max(1.0, std::max(mode[0].t.faces, mode[1].t.faces));
+    auto cost = [&](const Try& m) { return (m.t.spread * m.t.faces + 2.0 * (faces - m.t.faces)) / faces + m.asym * R; };
+    Try& q = mode[1].ok && (!mode[0].ok || cost(mode[1]) < 0.7 * cost(mode[0]) - 0.02) ? mode[1] : mode[0];
     if (!q.ok) continue;
-    if (!best.ok || q.asym + (axis && std::fabs(q.asym - best.asym) < 0.01 && q.L < best.L ? 0.02 : 0) < best.asym) best = q;
+#ifdef PV_DEBUG
+    if (std::getenv("PV_MODE")) std::printf("   secim %d %.3f %.3f %.4f %.3f %.3f %.4f\n", axis, q.L, R, q.asym, q.cover, q.t.spread, q.t.faces * q.t.mm / R);
+#endif
+    // Yanlış eksende yanlar eğri, alınlar düz görünür; iki yarı da ancak kısa bir boyda birlikte
+    // görünür. Üçü de mm cinsinden hatadır, toplamı küçük olan eksen doğrudur.
+    q.cost = q.t.spread + q.asym * R + 2.0 * std::max(0.0, 0.8 - q.cover) + (q.t.faces * q.t.mm < 0.4 * R ? 1.0 : 0.0);
+    if (!best.ok || q.cost < best.cost) best = q;
   }
   if (!best.ok) return res;
   Turned& t = best.t;
